@@ -1,0 +1,99 @@
+name: personal-ai-chatbot
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: chatbot-backend
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      APP_NAME: ${APP_NAME:-AI Chat}
+      PROVIDER_MODE: ${PROVIDER_MODE:-mock}
+      DEFAULT_MODEL: ${DEFAULT_MODEL:-gemini-2.5-flash-lite}
+      GEMINI_LIVE_MODEL: ${GEMINI_LIVE_MODEL:-gemini-live-1}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      CONTEXT_TOKEN_LIMIT: ${CONTEXT_TOKEN_LIMIT:-100000}
+      CONTEXT_WARN_THRESHOLD: ${CONTEXT_WARN_THRESHOLD:-70}
+      CONTEXT_SUMMARIZE_THRESHOLD: ${CONTEXT_SUMMARIZE_THRESHOLD:-80}
+      CONTEXT_HARD_LIMIT_THRESHOLD: ${CONTEXT_HARD_LIMIT_THRESHOLD:-90}
+      CONTEXT_RESERVED_OUTPUT_TOKENS: ${CONTEXT_RESERVED_OUTPUT_TOKENS:-2048}
+      CONTEXT_RECENT_VERBATIM_MESSAGES: ${CONTEXT_RECENT_VERBATIM_MESSAGES:-6}
+      CONTEXT_TOOL_OVERHEAD_TOKENS: ${CONTEXT_TOOL_OVERHEAD_TOKENS:-220}
+      DAILY_REQUEST_LIMIT: ${DAILY_REQUEST_LIMIT:-100}
+      RPM_LIMIT: ${RPM_LIMIT:-15}
+      TPM_LIMIT: ${TPM_LIMIT:-250000}
+      QUOTA_RESET_TIMEZONE: ${QUOTA_RESET_TIMEZONE:-America/Los_Angeles}
+      MAX_UPLOAD_FILES: ${MAX_UPLOAD_FILES:-5}
+      MAX_UPLOAD_SIZE_MB: ${MAX_UPLOAD_SIZE_MB:-10}
+      BILLING_STATUS: ${BILLING_STATUS:-Free Tier (No billing linked)}
+      CURRENCY_SYMBOL: ${CURRENCY_SYMBOL:-₹}
+      DATA_DIR: /app/data
+      SQLITE_PATH: /app/data/db/chatbot.sqlite3
+      UPLOADS_DIR: /app/data/uploads
+      ARTIFACTS_DIR: /app/data/artifacts
+      OWNER_USERNAME: ${OWNER_USERNAME:-owner}
+      OWNER_PASSWORD: ${OWNER_PASSWORD:-}
+      SESSION_COOKIE_NAME: ${SESSION_COOKIE_NAME:-aichat_session}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-168}
+      SESSION_COOKIE_SECURE: ${SESSION_COOKIE_SECURE:-false}
+      LOGIN_RATE_LIMIT_MAX_ATTEMPTS: ${LOGIN_RATE_LIMIT_MAX_ATTEMPTS:-5}
+      LOGIN_RATE_LIMIT_WINDOW_SECONDS: ${LOGIN_RATE_LIMIT_WINDOW_SECONDS:-300}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+    volumes:
+      - chatbot_db:/app/data/db
+      - chatbot_uploads:/app/data/uploads
+      - chatbot_artifacts:/app/data/artifacts
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    expose:
+      - "8000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: chatbot-frontend
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      # Bound to loopback only; expose privately via Tailscale Serve HTTPS (Phase 8)
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    networks:
+      - internal
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  chatbot_db:
+  chatbot_uploads:
+  chatbot_artifacts:
+
+networks:
+  internal:
+    driver: bridge
