@@ -253,7 +253,12 @@ export function Composer({
                   data-testid="model-selector-trigger"
                 >
                   <span className="model-selector-label">
-                    {selectedModel?.label ?? "Gemini Flash-Lite"}
+                    <span className="model-label-full">
+                      {selectedModel?.label ?? "Gemini Flash-Lite"}
+                    </span>
+                    <span className="model-label-short" aria-hidden="true">
+                      {(selectedModel?.label ?? "Gemini Flash-Lite").replace(/^Gemini\s+/i, "")}
+                    </span>
                   </span>
                   <ChevronDown size={14} strokeWidth={1.75} className="chevron" />
                 </button>

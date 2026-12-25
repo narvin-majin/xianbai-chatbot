@@ -90,14 +90,25 @@ textarea {
 
 /* Header */
 .app-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 12px 20px;
+  padding-top: env(safe-area-inset-top);
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-page);
   flex-shrink: 0;
+}
+
+.app-header-inner {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 20px;
   gap: 12px;
+}
+
+.model-label-short {
+  display: none;
 }
 
 .header-left,
@@ -1599,7 +1610,7 @@ textarea {
 /* Usage Footer Bar */
 .usage-footer {
   border-top: 1px solid var(--border-subtle);
-  padding: 12px 20px calc(14px + env(safe-area-inset-bottom));
+  padding: 12px 20px max(12px, env(safe-area-inset-bottom));
   background: var(--bg-page);
   flex-shrink: 0;
   display: flex;
@@ -1958,7 +1969,7 @@ textarea {
 
   .usage-footer {
     min-width: 0;
-    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+    padding: 10px calc(14px + env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left));
     gap: 6px;
   }
 
@@ -2363,17 +2374,37 @@ textarea {
 
 /* Mobile overrides placed last so cascade beats base .sidebar-rail & composer rules */
 @media (max-width: 768px) {
+  .app-header-inner {
+    padding: 6px 14px;
+  }
+
   .sidebar-rail {
     display: none;
   }
 
   .composer-model-trigger {
-    max-width: 138px;
+    max-width: 150px;
     padding: 5px 8px;
     font-size: 0.78rem;
   }
 
   .composer-tools-right {
+    gap: 4px;
+  }
+}
+
+@media (max-width: 480px) {
+  .model-label-full {
+    display: none;
+  }
+
+  .model-label-short {
+    display: inline;
+  }
+
+  .composer-model-trigger {
+    padding: 5px 8px;
+    font-size: 0.78rem;
     gap: 4px;
   }
 }

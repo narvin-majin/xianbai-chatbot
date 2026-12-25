@@ -27,7 +27,7 @@ Nginx unprivileged (:8080)  ──►  FastAPI backend (:8000, non-root)
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md), and [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 
-## Quick Start    cd to the folder before running the scripts
+## Quick Start
 
 ```bash
 cp .env.example .env

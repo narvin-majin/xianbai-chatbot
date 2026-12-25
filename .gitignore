@@ -6,10 +6,10 @@
 *.key
 
 # Persistent runtime data (SQLite, uploads, generated artifacts, backups)
-data/
-uploads/
-artifacts/
-backups/
+/data/
+/uploads/
+/artifacts/
+/backups/
 *.db
 *.sqlite
 *.sqlite3
