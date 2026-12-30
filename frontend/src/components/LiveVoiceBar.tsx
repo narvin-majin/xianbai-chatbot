@@ -13,11 +13,12 @@ import type { VoiceControllerState } from "../voice/useVoiceController";
 
 interface LiveVoiceBarProps {
   voice: VoiceControllerState;
+  liveModelLabel?: string;
 }
 
 const STATUS_LABELS: Record<VoiceControllerState["status"], string> = {
   idle: "Ready",
-  connecting: "Connecting to Live voice...",
+  connecting: "Connecting",
   listening: "Listening",
   speaking: "Speaking",
   reconnecting: "Session expiring soon",
@@ -25,7 +26,7 @@ const STATUS_LABELS: Record<VoiceControllerState["status"], string> = {
   error: "Live voice unavailable",
 };
 
-export function LiveVoiceBar({ voice }: LiveVoiceBarProps) {
+export function LiveVoiceBar({ voice, liveModelLabel }: LiveVoiceBarProps) {
   if (voice.status === "idle" && !voice.errorMessage && !voice.goAwayMessage) {
     return null;
   }
@@ -38,6 +39,11 @@ export function LiveVoiceBar({ voice }: LiveVoiceBarProps) {
     voice.status === "speaking" ||
     voice.status === "reconnecting";
 
+  const statusText =
+    isLiveActive && liveModelLabel
+      ? `${STATUS_LABELS[voice.status]} · ${liveModelLabel}`
+      : STATUS_LABELS[voice.status];
+
   return (
     <div
       className={`live-voice-bar ${voice.status}`}
@@ -48,7 +54,15 @@ export function LiveVoiceBar({ voice }: LiveVoiceBarProps) {
       <div className="live-voice-top">
         <div className="live-voice-status">
           <span className={`voice-dot ${voice.status}`} aria-hidden="true" />
-          <span className="live-voice-label">{STATUS_LABELS[voice.status]}</span>
+          <span className="live-voice-label">{statusText}</span>
+          {isLiveActive && (
+            <span
+              className="live-voice-model-badge"
+              title="Voice uses the Default Voice Model configured in Settings (separate from chat model)."
+            >
+              Default Voice Model
+            </span>
+          )}
         </div>
 
         <div className="live-voice-controls">

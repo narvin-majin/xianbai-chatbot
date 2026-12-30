@@ -96,6 +96,14 @@ CREATE TABLE IF NOT EXISTS artifacts (
     created_at TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS model_daily_usage (
+    pt_date TEXT NOT NULL,
+    model_id TEXT NOT NULL,
+    requests_used INTEGER NOT NULL DEFAULT 0,
+    exhausted_by_api INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (pt_date, model_id)
+);
+
 CREATE INDEX IF NOT EXISTS idx_messages_conversation_time
     ON messages (conversation_id, timestamp);
 CREATE INDEX IF NOT EXISTS idx_sessions_token_hash

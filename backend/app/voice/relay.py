@@ -3,6 +3,7 @@
 import asyncio
 import json
 import math
+import re
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -22,6 +23,20 @@ from app.database.repository import (
 )
 from app.voice.context_builder import build_live_system_instruction
 from app.voice.mock_live import MockLiveSession
+from app.quota.model_quotas import (
+    get_selected_live_model,
+    mark_model_exhausted,
+    record_model_request,
+)
+
+
+def _join_transcript_chunks(chunks: list[str]) -> str:
+    """Join streaming transcription deltas with clean spacing around sentence boundaries."""
+    raw = "".join(chunks).strip()
+    if not raw:
+        return ""
+    spaced = re.sub(r"([.!?])([A-Za-z0-9\"'])", r"\1 \2", raw)
+    return re.sub(r"[ \t]{2,}", " ", spaced).strip()
 
 
 def _parse_iso_utc(raw: str | None) -> datetime | None:
@@ -147,7 +162,7 @@ async def _pump_session(
         if session_invalidated:
             user_transcript_buf.clear()
             return
-        text = "".join(user_transcript_buf).strip()
+        text = _join_transcript_chunks(user_transcript_buf)
         user_transcript_buf.clear()
         if text:
             input_chars += len(text)
@@ -164,7 +179,7 @@ async def _pump_session(
         if session_invalidated:
             assistant_transcript_buf.clear()
             return
-        text = "".join(assistant_transcript_buf).strip()
+        text = _join_transcript_chunks(assistant_transcript_buf)
         assistant_transcript_buf.clear()
         if text:
             output_chars += len(text)
@@ -364,15 +379,19 @@ async def run_live_voice_relay(
 ) -> None:
     """Open Gemini Live (or MockLiveSession), relay bidirectionally, and record duration."""
     started_at = time.monotonic()
-    system_instruction = build_live_system_instruction(conversation_id)
     mode = settings.provider_mode.strip().lower()
-    live_model = settings.gemini_live_model
+    live_model = get_selected_live_model(settings)
+    system_instruction = build_live_system_instruction(
+        conversation_id,
+        model_name=live_model,
+    )
     in_tokens = 0
     out_tokens = 0
     is_mock = mode == "mock" or mock_session_override is not None
 
     try:
         if mock_session_override is not None:
+            record_model_request(live_model)
             await _send_json_safe(
                 websocket,
                 {
@@ -401,6 +420,7 @@ async def run_live_voice_relay(
                 system_instruction=system_instruction,
                 model=live_model,
             )
+            record_model_request(live_model)
             await _send_json_safe(
                 websocket,
                 {
@@ -444,6 +464,7 @@ async def run_live_voice_relay(
             client = genai.Client(api_key=settings.gemini_api_key.strip())
             config = _build_live_config(system_instruction)
             async with client.aio.live.connect(model=live_model, config=config) as session:
+                record_model_request(live_model)
                 await _send_json_safe(
                     websocket,
                     {
@@ -467,7 +488,10 @@ async def run_live_voice_relay(
     except WebSocketDisconnect:
         pass
     except (genai_errors.APIError, Exception) as exc:
-        await _send_json_safe(websocket, _classify_live_error(exc))
+        err_payload = _classify_live_error(exc)
+        if err_payload.get("status_code") == 429 or err_payload.get("code") == "rate_limited":
+            err_payload["model_quota"] = mark_model_exhausted(live_model)
+        await _send_json_safe(websocket, err_payload)
     finally:
         elapsed = max(1, int(round(time.monotonic() - started_at)))
         record_api_usage_event(

@@ -7,7 +7,7 @@ import type { UsageSummary } from "../src/types/chat";
 
 const BASE_USAGE: UsageSummary = {
   conversation_id: "conv-1",
-  model: "gemini-2.5-flash",
+  model: "gemini-3.8-flash",
   context_used: 1200,
   context_limit: 100_000,
   context_estimated: false,
@@ -23,7 +23,7 @@ const BASE_USAGE: UsageSummary = {
   tpm_limit: 250_000,
   per_model: [
     {
-      model: "gemini-2.5-flash",
+      model: "gemini-3.8-flash",
       daily_requests: 3,
       rpm_used: 1,
       tpm_used: 1200,
@@ -40,7 +40,7 @@ const BASE_USAGE: UsageSummary = {
     {
       id: 1,
       conversation_id: "conv-1",
-      model: "gemini-2.5-flash",
+      model: "gemini-3.8-flash",
       input_tokens: 450,
       output_tokens: 150,
       total_tokens: 600,

@@ -9,7 +9,7 @@ async def test_health_endpoint(client: AsyncClient) -> None:
     payload = response.json()
     assert payload["status"] == "ok"
     assert payload["provider_mode"] == "mock"
-    assert payload["default_model"] == "gemini-2.5-flash-lite"
+    assert payload["default_model"] == "gemini-3.1-flash-lite"
     assert payload["provider"]["offline"] is True
     assert payload["provider"]["status"] == "ok"
 

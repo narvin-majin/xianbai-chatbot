@@ -27,6 +27,7 @@ from app.files.storage import FileValidationError, read_stored_file_bytes
 from app.providers.base import AttachmentRef, ChatMessageInput, ProviderAdapter, StreamEvent
 from app.providers.mock_provider import MockProvider
 from app.providers.registry import get_provider
+from app.quota.model_quotas import get_default_chat_model, mark_model_exhausted, record_model_request
 from app.quota.service import check_preflight_quota
 
 router = APIRouter(prefix="/api", tags=["chat"])
@@ -63,7 +64,7 @@ async def stream_chat(
 
     Strictly honors the manually selected `model` without ever auto-switching.
     """
-    selected_model = body.model or settings.default_model
+    selected_model = body.model or get_default_chat_model(settings)
     try:
         provider.validate_model(selected_model)
     except ValueError as exc:
@@ -131,6 +132,11 @@ async def stream_chat(
             update_conversation(
                 body.conversation_id,
                 title=last_user_input.content.strip()[:40] or "New chat",
+                model=selected_model,
+            )
+        elif conversation.get("model") != selected_model:
+            update_conversation(
+                body.conversation_id,
                 model=selected_model,
             )
 
@@ -230,6 +236,7 @@ async def stream_chat(
                 )
             )
 
+        model_quota_recorded = False
         try:
             async for event in provider.stream_chat(
                 messages=outgoing_messages,
@@ -249,8 +256,28 @@ async def stream_chat(
                     usage_snapshot = dict(event.data)
                 elif event.event == "error":
                     had_error = True
+                    err_code = str(event.data.get("code") or "")
+                    err_status = event.data.get("status_code")
+                    err_detail = str(event.data.get("detail") or event.data.get("message") or "").lower()
+                    if (
+                        err_status == 429
+                        or err_code in {"rate_limited", "quota_exceeded"}
+                        or "resource_exhausted" in err_detail
+                    ):
+                        quota_info = mark_model_exhausted(selected_model)
+                        event = StreamEvent(
+                            event="error",
+                            data={**event.data, "model_quota": quota_info},
+                        )
                 elif event.event == "done":
                     completed_cleanly = True
+                    if not model_quota_recorded:
+                        quota_info = record_model_request(selected_model)
+                        model_quota_recorded = True
+                        event = StreamEvent(
+                            event="done",
+                            data={**event.data, "model_quota": quota_info},
+                        )
 
                 yield _format_sse(event)
         except asyncio.CancelledError:
@@ -307,6 +334,9 @@ async def stream_chat(
                     request_type="chat_partial" if is_partial else "chat",
                     estimated=bool(usage_snapshot.get("estimated", True)) if usage_snapshot else True,
                 )
+                if not model_quota_recorded:
+                    record_model_request(selected_model)
+                    model_quota_recorded = True
             elif had_error:
                 # Preserve user prompt cleanly without persisting an empty assistant turn
                 pass

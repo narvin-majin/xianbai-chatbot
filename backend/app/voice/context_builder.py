@@ -1,16 +1,29 @@
-"""Builds Live voice system instructions with summaries and extracted document text."""
+"""Builds Live voice system instructions with identity, summaries, and extracted document text."""
 
 from app.database.db import get_connection
 from app.database.repository import get_context_summary, get_conversation
+from app.providers.identity import build_system_instruction, resolve_owner_display_name
+from app.quota.model_quotas import get_selected_live_model
 
 MAX_CONTEXT_CHARS = 24_000
 
 
-def build_live_system_instruction(conversation_id: str) -> str:
-    """Inject summary, recent transcript, and extracted PDF/text content (never raw PDFs)."""
+def build_live_system_instruction(
+    conversation_id: str,
+    *,
+    model_name: str | None = None,
+    owner_name: str | None = None,
+) -> str:
+    """Inject dynamic identity, summary, recent transcript, and extracted PDF/text content."""
+    resolved_model = (model_name or "").strip() or get_selected_live_model()
+    effective_owner = owner_name if owner_name is not None else resolve_owner_display_name()
     sections: list[str] = [
-        "You are a concise, natural voice assistant in a real-time spoken conversation. "
-        "Keep spoken responses brief and conversational. Stop immediately when interrupted."
+        build_system_instruction(
+            resolved_model,
+            mode="voice",
+            owner_name=effective_owner,
+            incognito=False,
+        )
     ]
 
     summary_row = get_context_summary(conversation_id)
@@ -19,7 +32,7 @@ def build_live_system_instruction(conversation_id: str) -> str:
 
     conv = get_conversation(conversation_id)
     if conv and conv.get("messages"):
-        recent = conv["messages"][-10:]
+        recent = conv["messages"][-20:]
         lines = [
             f"{'User' if m['role'] == 'user' else 'Assistant'}: {str(m['content']).strip()}"
             for m in recent

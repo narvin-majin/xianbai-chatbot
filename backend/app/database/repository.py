@@ -354,7 +354,7 @@ def get_conversation(
 def create_conversation(
     *,
     title: str = "New chat",
-    model: str = "gemini-2.5-flash-lite",
+    model: str = "gemini-3.1-flash-lite",
     conversation_id: str | None = None,
     created_at: str | None = None,
     updated_at: str | None = None,
@@ -870,7 +870,7 @@ def seed_demo_conversations_if_empty(db_path: Path | None = None) -> bool:
     create_conversation(
         conversation_id="conv-python-automation",
         title="Python automation",
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.1-flash-lite",
         created_at=today_early,
         updated_at=today_early,
         db_path=db_path,
@@ -901,7 +901,7 @@ def seed_demo_conversations_if_empty(db_path: Path | None = None) -> bool:
             "    return target\n"
             "```"
         ),
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.1-flash-lite",
         timestamp=today_early,
         db_path=db_path,
     )
@@ -909,7 +909,7 @@ def seed_demo_conversations_if_empty(db_path: Path | None = None) -> bool:
     create_conversation(
         conversation_id="conv-dbms-revision",
         title="DBMS revision",
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.1-flash-lite",
         created_at=today_later,
         updated_at=today_later,
         db_path=db_path,
@@ -939,7 +939,7 @@ def seed_demo_conversations_if_empty(db_path: Path | None = None) -> bool:
             "### Database fundamentals\n\n"
             "A DBMS manages data storage, retrieval, security and consistency."
         ),
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.1-flash-lite",
         timestamp=today_later,
         db_path=db_path,
     )
@@ -955,7 +955,7 @@ def seed_demo_conversations_if_empty(db_path: Path | None = None) -> bool:
     create_conversation(
         conversation_id="conv-docker-learning",
         title="Docker learning",
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.1-flash-lite",
         created_at=yesterday_early,
         updated_at=yesterday_early,
         db_path=db_path,
@@ -978,7 +978,7 @@ def seed_demo_conversations_if_empty(db_path: Path | None = None) -> bool:
             "- Limits host-level risk when volumes are bind-mounted.\n"
             "- Supports stricter read-only root filesystems."
         ),
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.1-flash-lite",
         timestamp=yesterday_early,
         db_path=db_path,
     )
@@ -986,7 +986,7 @@ def seed_demo_conversations_if_empty(db_path: Path | None = None) -> bool:
     create_conversation(
         conversation_id="conv-ai-research",
         title="AI research",
-        model="gemini-2.5-flash",
+        model="gemini-3.8-flash",
         created_at=yesterday_later,
         updated_at=yesterday_later,
         db_path=db_path,
@@ -1007,7 +1007,7 @@ def seed_demo_conversations_if_empty(db_path: Path | None = None) -> bool:
             "Free-tier models enforce strict token-per-minute (TPM) and context limits. "
             "Summarising older turns keeps active prompts compact while preserving the full transcript in SQLite."
         ),
-        model="gemini-2.5-flash",
+        model="gemini-3.8-flash",
         timestamp=yesterday_later,
         db_path=db_path,
     )

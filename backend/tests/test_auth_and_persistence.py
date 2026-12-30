@@ -129,7 +129,7 @@ async def test_login_rate_limiting_blocks_after_repeated_failures(client: AsyncC
 async def test_conversation_crud_search_and_cascade_delete(auth_client: AsyncClient) -> None:
     created = await auth_client.post(
         "/api/conversations",
-        json={"title": "OS scheduling", "model": "gemini-2.5-flash"},
+        json={"title": "OS scheduling", "model": "gemini-3.8-flash"},
     )
     assert created.status_code == 201
     conv_id = created.json()["id"]
@@ -139,7 +139,7 @@ async def test_conversation_crud_search_and_cascade_delete(auth_client: AsyncCli
         "/api/chat/stream",
         json={
             "conversation_id": conv_id,
-            "model": "gemini-2.5-flash",
+            "model": "gemini-3.8-flash",
             "messages": [{"role": "user", "content": "Create notes about round robin in markdown"}],
         },
     )
@@ -178,7 +178,7 @@ async def test_conversation_crud_search_and_cascade_delete(auth_client: AsyncCli
         "/api/chat/stream",
         json={
             "conversation_id": conv_id,
-            "model": "gemini-2.5-pro",
+            "model": "gemini-4-hydrogen",
             "regenerate": True,
             "messages": [{"role": "user", "content": "Create notes about round robin in markdown"}],
         },
@@ -186,7 +186,7 @@ async def test_conversation_crud_search_and_cascade_delete(auth_client: AsyncCli
     assert regen_resp.status_code == 200
     after_regen = await auth_client.get(f"/api/conversations/{conv_id}")
     assert len(after_regen.json()["messages"]) == 2
-    assert after_regen.json()["messages"][1]["model"] == "gemini-2.5-pro"
+    assert after_regen.json()["messages"][1]["model"] == "gemini-4-hydrogen"
 
     # Delete cascades to messages and artifacts
     del_resp = await auth_client.delete(f"/api/conversations/{conv_id}")
@@ -205,14 +205,14 @@ async def test_conversation_crud_search_and_cascade_delete(auth_client: AsyncCli
 async def test_settings_persistence_and_model_validation(auth_client: AsyncClient) -> None:
     initial = await auth_client.get("/api/settings")
     assert initial.status_code == 200
-    assert initial.json()["selected_model"] == "gemini-2.5-flash-lite"
+    assert initial.json()["selected_model"] == "gemini-3.1-flash-lite"
 
     updated = await auth_client.patch(
         "/api/settings",
-        json={"selected_model": "gemini-2.5-pro"},
+        json={"selected_model": "gemini-4-hydrogen"},
     )
     assert updated.status_code == 200
-    assert updated.json()["selected_model"] == "gemini-2.5-pro"
+    assert updated.json()["selected_model"] == "gemini-4-hydrogen"
 
     invalid = await auth_client.patch(
         "/api/settings",

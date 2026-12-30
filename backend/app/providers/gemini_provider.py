@@ -23,29 +23,81 @@ from app.providers.base import (
     StreamEvent,
     UsageMetadata,
 )
+from app.providers.identity import build_system_instruction, resolve_owner_display_name
 
-# Current Gemini free-tier text models (verify active project limits in Google AI Studio)
+# Full Gemini free-tier text chat model catalog (strictly separate from Live Voice models)
 GEMINI_MODEL_CATALOG: tuple[dict[str, Any], ...] = (
     {
-        "id": "gemini-2.5-flash-lite",
-        "label": "Gemini Flash-Lite",
+        "id": "gemini-3.1-flash-lite",
+        "label": "Gemini 3.1 Flash-Lite",
         "supports_vision": True,
         "supports_live_voice": False,
-        "notes": "Low-latency free-tier model. Check current RPM/TPM/RPD limits in Google AI Studio.",
+        "daily_limit": 500,
+        "notes": "Default low-latency Flash-Lite chat model.",
     },
     {
-        "id": "gemini-2.5-flash",
-        "label": "Gemini Flash",
-        "supports_vision": True,
-        "supports_live_voice": True,
-        "notes": "Balanced multimodal model. Check current RPM/TPM/RPD limits in Google AI Studio.",
-    },
-    {
-        "id": "gemini-2.5-pro",
-        "label": "Gemini Pro",
+        "id": "gemini-3.5-flash-lite",
+        "label": "Gemini 3.5 Flash-Lite",
         "supports_vision": True,
         "supports_live_voice": False,
-        "notes": "Higher-reasoning model with stricter free-tier quotas. Manual selection only.",
+        "daily_limit": 500,
+        "notes": "Fast high-quota Flash-Lite chat model.",
+    },
+    {
+        "id": "gemma-4-31b-it",
+        "label": "Gemma 4 31B",
+        "supports_vision": False,
+        "supports_live_voice": False,
+        "daily_limit": 14400,
+        "notes": "High-volume Gemma 4 31B chat model.",
+    },
+    {
+        "id": "gemma-4-26b-a4b-it",
+        "label": "Gemma 4 26B",
+        "supports_vision": False,
+        "supports_live_voice": False,
+        "daily_limit": 14400,
+        "notes": "High-volume Gemma 4 26B MoE chat model.",
+    },
+    {
+        "id": "gemini-4-hydrogen",
+        "label": "Gemini 4 Hydrogen",
+        "supports_vision": True,
+        "supports_live_voice": False,
+        "daily_limit": 20,
+        "notes": "Free-tier chat model.",
+    },
+    {
+        "id": "gemini-helium",
+        "label": "Gemini Helium",
+        "supports_vision": True,
+        "supports_live_voice": False,
+        "daily_limit": 20,
+        "notes": "Free-tier chat model.",
+    },
+    {
+        "id": "gemini-3.8-flash",
+        "label": "Gemini 3.8 Flash",
+        "supports_vision": True,
+        "supports_live_voice": False,
+        "daily_limit": 20,
+        "notes": "Balanced multimodal Flash model.",
+    },
+    {
+        "id": "gemini-3.6-flash",
+        "label": "Gemini 3.6 Flash",
+        "supports_vision": True,
+        "supports_live_voice": False,
+        "daily_limit": 20,
+        "notes": "Balanced multimodal Flash model.",
+    },
+    {
+        "id": "gemini-3-flash-preview",
+        "label": "Gemini 3 Flash",
+        "supports_vision": True,
+        "supports_live_voice": False,
+        "daily_limit": 20,
+        "notes": "Gemini 3 Flash preview chat model.",
     },
 )
 
@@ -244,7 +296,7 @@ class GeminiProvider(ProviderAdapter):
         self,
         *,
         api_key: str = "",
-        default_model: str = "gemini-2.5-flash-lite",
+        default_model: str = "gemini-3.1-flash-lite",
         context_limit: int = 100_000,
         client: Any | None = None,
     ) -> None:
@@ -264,6 +316,8 @@ class GeminiProvider(ProviderAdapter):
                 supports_live_voice=item["supports_live_voice"],
                 is_default=default_model == item["id"],
                 notes=item["notes"],
+                category="chat",
+                daily_limit=item.get("daily_limit"),
             )
             for item in GEMINI_MODEL_CATALOG
         ]
@@ -282,6 +336,7 @@ class GeminiProvider(ProviderAdapter):
         return self._client
 
     def list_models(self) -> list[ModelInfo]:
+        """Return only the exact curated free-tier chat model shortlist."""
         return list(self._models)
 
     def validate_model(self, model_id: str) -> ModelInfo:
@@ -383,8 +438,18 @@ class GeminiProvider(ProviderAdapter):
         self,
         messages: list[ChatMessageInput],
         attachments: list[AttachmentRef],
+        *,
+        model_name: str = "gemini-3.1-flash-lite",
+        incognito: bool = False,
     ) -> tuple[list[types.Content], str]:
-        system_parts: list[str] = [DEFAULT_SYSTEM_INSTRUCTION]
+        owner_name = None if incognito else resolve_owner_display_name()
+        base_instruction = build_system_instruction(
+            model_name,
+            mode="text",
+            owner_name=owner_name,
+            incognito=incognito,
+        )
+        system_parts: list[str] = [base_instruction]
         contents: list[types.Content] = []
 
         last_user_index = max(
@@ -495,6 +560,8 @@ class GeminiProvider(ProviderAdapter):
         contents, system_instruction = self._build_contents(
             messages,
             [] if incognito else (attachments or []),
+            model_name=model_info.id,
+            incognito=incognito,
         )
         if incognito:
             system_instruction = (
@@ -600,11 +667,55 @@ class GeminiProvider(ProviderAdapter):
         try:
             # Stream chunks while holding back a short prefix that looks like a bare file-creation stub
             client = self._get_client()
-            stream = await client.aio.models.generate_content_stream(
-                model=model_info.id,
-                contents=contents,
-                config=config,
-            )
+            active_contents = contents
+            active_config = config
+            try:
+                stream = await client.aio.models.generate_content_stream(
+                    model=model_info.id,
+                    contents=active_contents,
+                    config=active_config,
+                )
+            except Exception as start_exc:
+                err_lower = str(start_exc).lower()
+                is_gemma = model_info.id.lower().startswith("gemma-")
+                sys_inst_rejected = (
+                    "developer instruction" in err_lower
+                    or "system instruction" in err_lower
+                    or "system_instruction" in err_lower
+                )
+                if is_gemma and sys_inst_rejected:
+                    # Graceful Gemma fallback: prepend identity/instructions to first user turn
+                    fallback_contents = list(contents)
+                    first_user_idx = next(
+                        (i for i, c in enumerate(fallback_contents) if c.role == "user"),
+                        None,
+                    )
+                    if first_user_idx is not None:
+                        existing_parts = list(fallback_contents[first_user_idx].parts or [])
+                        fallback_contents[first_user_idx] = types.Content(
+                            role="user",
+                            parts=[
+                                types.Part.from_text(text=f"[Instructions]\n{system_instruction}\n\n"),
+                                *existing_parts,
+                            ],
+                        )
+                    else:
+                        fallback_contents.insert(
+                            0,
+                            types.Content(
+                                role="user",
+                                parts=[types.Part.from_text(text=system_instruction)],
+                            ),
+                        )
+                    active_contents = fallback_contents
+                    active_config = types.GenerateContentConfig()
+                    stream = await client.aio.models.generate_content_stream(
+                        model=model_info.id,
+                        contents=active_contents,
+                        config=active_config,
+                    )
+                else:
+                    raise
 
             buffered_prefix: list[str] = []
             holding_prefix = True

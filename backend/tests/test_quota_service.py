@@ -83,7 +83,7 @@ async def test_rolling_rpm_tpm_and_pacific_daily_boundary(auth_client: AsyncClie
     # Before midnight PT (07:59:59 UTC == Jan 14 23:59:59 PST) -> excluded from daily
     _insert_usage(
         conversation_id="conv-dbms-revision",
-        model="gemini-2.5-flash",
+        model="gemini-3.8-flash",
         input_tokens=500,
         output_tokens=200,
         estimated=False,
@@ -92,7 +92,7 @@ async def test_rolling_rpm_tpm_and_pacific_daily_boundary(auth_client: AsyncClie
     # After midnight PT, older than 60s -> included in daily, excluded from RPM/TPM
     _insert_usage(
         conversation_id="conv-dbms-revision",
-        model="gemini-2.5-flash",
+        model="gemini-3.8-flash",
         input_tokens=100,
         output_tokens=50,
         estimated=True,
@@ -101,7 +101,7 @@ async def test_rolling_rpm_tpm_and_pacific_daily_boundary(auth_client: AsyncClie
     # Inside rolling 60s window (measured) -> included in daily AND RPM/TPM
     _insert_usage(
         conversation_id="conv-dbms-revision",
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.5-flash-lite",
         input_tokens=300,
         output_tokens=120,
         estimated=False,
@@ -110,7 +110,7 @@ async def test_rolling_rpm_tpm_and_pacific_daily_boundary(auth_client: AsyncClie
 
     summary = get_usage_summary(
         conversation_id="conv-dbms-revision",
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.5-flash-lite",
         now_utc=now,
     )
     assert summary["daily_requests"] == 2
@@ -143,7 +143,7 @@ async def test_unconfigured_limits_return_none_never_invented(auth_client: Async
     assert patch.json()["daily_request_limit"] is None
     assert patch.json()["context_token_limit"] is None
 
-    usage = await auth_client.get("/api/usage", params={"model": "gemini-2.5-flash-lite"})
+    usage = await auth_client.get("/api/usage", params={"model": "gemini-3.5-flash-lite"})
     assert usage.status_code == 200
     payload = usage.json()
     assert payload["rpm_limit"] is None
@@ -152,7 +152,7 @@ async def test_unconfigured_limits_return_none_never_invented(auth_client: Async
     assert payload["context_limit"] is None
 
     # Pre-flight must allow requests when limits are unconfigured
-    assert check_preflight_quota(model="gemini-2.5-flash-lite").allowed is True
+    assert check_preflight_quota(model="gemini-3.5-flash-lite").allowed is True
 
 
 async def test_preflight_quota_guard_blocks_at_rpm_and_rpd_ceilings(
@@ -168,7 +168,7 @@ async def test_preflight_quota_guard_blocks_at_rpm_and_rpd_ceilings(
         "/api/chat/stream",
         json={
             "conversation_id": "conv-quota-1",
-            "model": "gemini-2.5-pro",
+            "model": "gemini-4-hydrogen",
             "messages": [{"role": "user", "content": "First message"}],
         },
     )
@@ -179,7 +179,7 @@ async def test_preflight_quota_guard_blocks_at_rpm_and_rpd_ceilings(
         "/api/chat/stream",
         json={
             "conversation_id": "conv-quota-1",
-            "model": "gemini-2.5-pro",
+            "model": "gemini-4-hydrogen",
             "messages": [{"role": "user", "content": "Second message"}],
         },
     )
@@ -200,7 +200,7 @@ async def test_preflight_quota_guard_blocks_at_rpm_and_rpd_ceilings(
         "/api/chat/stream",
         json={
             "conversation_id": "conv-quota-1",
-            "model": "gemini-2.5-pro",
+            "model": "gemini-4-hydrogen",
             "messages": [{"role": "user", "content": "Third message"}],
         },
     )

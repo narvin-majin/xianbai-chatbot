@@ -20,6 +20,12 @@ class ModelInfo(BaseModel):
     supports_live_voice: bool = False
     is_default: bool = False
     notes: str | None = None
+    category: Literal["chat", "live"] = "chat"
+    daily_limit: int | None = None
+    used_today: int = 0
+    remaining_today: int | None = None
+    exhausted: bool = False
+    resets_at_pt: str | None = None
 
 
 class AttachmentRef(BaseModel):

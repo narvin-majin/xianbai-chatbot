@@ -74,7 +74,7 @@ describe("Phase 6 context budgeting and summaries", () => {
               },
             },
             { event: "token", data: { delta: "Here is the reply." } },
-            { event: "done", data: { conversation_id: "conv-dbms-revision", model: "gemini-2.5-flash-lite", artifact_ids: [], finish_reason: "stop" } },
+            { event: "done", data: { conversation_id: "conv-dbms-revision", model: "gemini-3.5-flash-lite", artifact_ids: [], finish_reason: "stop" } },
           ])
         );
       }

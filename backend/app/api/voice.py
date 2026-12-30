@@ -8,6 +8,7 @@ from fastapi import APIRouter, WebSocket
 from app.auth.dependencies import authenticate_websocket
 from app.config import get_settings
 from app.database.repository import create_conversation, get_conversation
+from app.quota.model_quotas import get_default_chat_model
 from app.voice.relay import run_live_voice_relay
 from app.voice.session_manager import voice_session_manager
 
@@ -131,7 +132,7 @@ async def voice_websocket(websocket: WebSocket) -> None:
         create_conversation(
             conversation_id=conversation_id,
             title="Voice chat",
-            model=settings.default_model,
+            model=get_default_chat_model(settings),
         )
 
     await websocket.accept()

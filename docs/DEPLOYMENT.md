@@ -29,8 +29,8 @@ Edit `.env` for Tailscale Serve HTTPS:
 ```ini
 PROVIDER_MODE=gemini
 GEMINI_API_KEY=<your-standalone-free-tier-key>
-DEFAULT_MODEL=gemini-2.5-flash-lite
-GEMINI_LIVE_MODEL=gemini-live-1
+DEFAULT_MODEL=gemini-3.1-flash-lite
+GEMINI_LIVE_MODEL=gemini-4-live
 
 # Enable Secure flag on HttpOnly session cookies once accessed via Tailscale HTTPS
 SESSION_COOKIE_SECURE=true

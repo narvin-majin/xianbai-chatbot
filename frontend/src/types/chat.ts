@@ -1,5 +1,14 @@
 export type MessageRole = "user" | "assistant" | "system";
 
+export interface ModelQuotaSnapshot {
+  model_id: string;
+  used_today: number;
+  daily_limit: number | null;
+  remaining_today: number | null;
+  exhausted: boolean;
+  resets_at_pt?: string | null;
+}
+
 export interface ModelInfo {
   id: string;
   label: string;
@@ -11,6 +20,12 @@ export interface ModelInfo {
   supports_live_voice: boolean;
   is_default: boolean;
   notes?: string | null;
+  category?: "chat" | "live";
+  used_today?: number;
+  daily_limit?: number | null;
+  remaining_today?: number | null;
+  exhausted?: boolean;
+  resets_at_pt?: string | null;
 }
 
 export interface AttachmentRef {
@@ -144,12 +159,16 @@ export interface AuthStatus {
 
 export interface AppSettings {
   selected_model: string;
+  default_chat_model?: string;
+  selected_live_model?: string;
+  default_voice_model?: string;
   manual_selection_only: boolean;
   provider_mode: string;
   rpm_limit: number | null;
   tpm_limit: number | null;
   daily_request_limit: number | null;
   context_token_limit: number | null;
+  model_daily_limits?: Record<string, number | null>;
 }
 
 export interface StreamErrorPayload {
@@ -158,6 +177,7 @@ export interface StreamErrorPayload {
   status_code?: number;
   retryable?: boolean;
   detail?: string;
+  model_quota?: ModelQuotaSnapshot;
 }
 
 export interface ContextNoticePayload {
@@ -200,5 +220,5 @@ export interface StreamHandlers {
     provider_model: string;
   }) => void;
   onError?: (error: StreamErrorPayload) => void;
-  onDone?: () => void;
+  onDone?: (data?: { model_quota?: ModelQuotaSnapshot }) => void;
 }

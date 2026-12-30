@@ -24,7 +24,7 @@ def _parse_sse(raw: str) -> list[tuple[str, dict]]:
 async def test_stream_chat_emits_markdown_and_dbms_artifact(auth_client: AsyncClient) -> None:
     request_body = {
         "conversation_id": "conv-dbms-revision",
-        "model": "gemini-2.5-flash-lite",
+        "model": "gemini-3.5-flash-lite",
         "messages": [
             {
                 "role": "user",
@@ -56,7 +56,7 @@ async def test_stream_chat_emits_markdown_and_dbms_artifact(auth_client: AsyncCl
     assert event_names[-1] == "done"
 
     meta = next(data for name, data in events if name == "meta")
-    assert meta["model"] == "gemini-2.5-flash-lite"
+    assert meta["model"] == "gemini-3.5-flash-lite"
     assert meta["provider"] == "mock"
     assert meta["estimated"] is True
 
@@ -71,7 +71,7 @@ async def test_stream_chat_emits_markdown_and_dbms_artifact(auth_client: AsyncCl
 
     usage = next(data for name, data in events if name == "usage")
     assert usage["estimated"] is True
-    assert usage["provider_model"] == "gemini-2.5-flash-lite"
+    assert usage["provider_model"] == "gemini-3.5-flash-lite"
     assert usage["output_tokens"] > 0
 
     dl_response = await auth_client.get(artifact["download_url"])
@@ -85,7 +85,7 @@ async def test_stream_chat_emits_markdown_and_dbms_artifact(auth_client: AsyncCl
 async def test_stream_chat_preserves_manual_model_selection(auth_client: AsyncClient) -> None:
     request_body = {
         "conversation_id": "conv-manual",
-        "model": "gemini-2.5-pro",
+        "model": "gemini-4-hydrogen",
         "messages": [{"role": "user", "content": "Explain ACID briefly."}],
     }
     response = await auth_client.post("/api/chat/stream", json=request_body)
@@ -93,8 +93,8 @@ async def test_stream_chat_preserves_manual_model_selection(auth_client: AsyncCl
     events = _parse_sse(response.text)
     meta = next(data for name, data in events if name == "meta")
     done = next(data for name, data in events if name == "done")
-    assert meta["model"] == "gemini-2.5-pro"
-    assert done["model"] == "gemini-2.5-pro"
+    assert meta["model"] == "gemini-4-hydrogen"
+    assert done["model"] == "gemini-4-hydrogen"
 
 
 async def test_stream_chat_rejects_unsupported_model(auth_client: AsyncClient) -> None:
@@ -130,7 +130,7 @@ async def test_stream_chat_incognito_skips_sqlite_history_but_logs_usage(
         "/api/chat/stream",
         json={
             "conversation_id": incognito_id,
-            "model": "gemini-2.5-flash-lite",
+            "model": "gemini-3.5-flash-lite",
             "incognito": True,
             "messages": [{"role": "user", "content": "Private question about exams."}],
         },
@@ -149,6 +149,6 @@ async def test_stream_chat_incognito_skips_sqlite_history_but_logs_usage(
             "SELECT conversation_id, model, request_type, output_tokens FROM api_usage WHERE conversation_id IS NULL ORDER BY id DESC LIMIT 1"
         ).fetchone()
     assert usage_row is not None
-    assert usage_row["model"] == "gemini-2.5-flash-lite"
+    assert usage_row["model"] == "gemini-3.5-flash-lite"
     assert usage_row["request_type"] == "chat"
     assert int(usage_row["output_tokens"]) > 0

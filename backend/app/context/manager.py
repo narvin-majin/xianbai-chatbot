@@ -11,7 +11,7 @@ from app.database.repository import (
     upsert_context_summary,
 )
 from app.providers.base import AttachmentRef, ChatMessageInput, ProviderAdapter
-from app.providers.gemini_provider import DEFAULT_SYSTEM_INSTRUCTION
+from app.providers.identity import build_system_instruction
 from app.quota.service import get_effective_limits
 
 # Standard conservative token estimate per inline multimodal image
@@ -119,7 +119,7 @@ def calculate_context_budget(
 ) -> ContextBudget:
     """Compute outgoing token budget including system, tools, summary, history, files, and reserve."""
     cfg = settings or get_settings()
-    system_tokens = provider.count_tokens(DEFAULT_SYSTEM_INSTRUCTION, model=model)
+    system_tokens = provider.count_tokens(build_system_instruction(model), model=model)
     tool_tokens = max(0, int(cfg.context_tool_overhead_tokens))
     summary_tokens = provider.count_tokens(summary_text, model=model) if summary_text else 0
     history_tokens = sum(provider.count_tokens(m.content, model=model) for m in messages)

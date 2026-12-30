@@ -11,6 +11,7 @@ import {
   X,
 } from "lucide-react";
 import type { AttachmentRef, ModelInfo } from "../types/chat";
+import { getShortPillModelLabel } from "../utils/quotaFormat";
 
 const ALLOWED_EXTENSIONS = ".pdf,.txt,.md,.csv,.png,.jpg,.jpeg,.webp";
 const ALLOWED_EXT_SET = new Set([".pdf", ".txt", ".md", ".csv", ".png", ".jpg", ".jpeg", ".webp"]);
@@ -70,8 +71,9 @@ export function Composer({
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const chatModels = models.filter((m) => m.category !== "live");
   const selectedModel =
-    models.find((m) => m.id === selectedModelId) ?? models[0] ?? null;
+    chatModels.find((m) => m.id === selectedModelId) ?? chatModels[0] ?? null;
 
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
@@ -241,27 +243,31 @@ export function Composer({
           </div>
 
           <div className="composer-tools-right">
-            {models.length > 0 && onSelectModel && (
+            {chatModels.length > 0 && onSelectModel && (
               <div className="model-selector composer-model-selector" ref={dropdownRef}>
-                <button
-                  type="button"
-                  className="model-selector-trigger composer-model-trigger"
-                  onClick={() => setMenuOpen((prev) => !prev)}
-                  aria-haspopup="listbox"
-                  aria-expanded={menuOpen}
-                  aria-label="Select model"
-                  data-testid="model-selector-trigger"
-                >
-                  <span className="model-selector-label">
-                    <span className="model-label-full">
-                      {selectedModel?.label ?? "Gemini Flash-Lite"}
-                    </span>
-                    <span className="model-label-short" aria-hidden="true">
-                      {(selectedModel?.label ?? "Gemini Flash-Lite").replace(/^Gemini\s+/i, "")}
-                    </span>
-                  </span>
-                  <ChevronDown size={14} strokeWidth={1.75} className="chevron" />
-                </button>
+                {(() => {
+                  const selLabel = selectedModel?.label ?? "Gemini Flash-Lite";
+                  return (
+                    <button
+                      type="button"
+                      className="model-selector-trigger composer-model-trigger"
+                      onClick={() => setMenuOpen((prev) => !prev)}
+                      aria-haspopup="listbox"
+                      aria-expanded={menuOpen}
+                      aria-label="Select model"
+                      data-testid="model-selector-trigger"
+                      title={selLabel}
+                    >
+                      <span className="model-selector-label">
+                        <span className="model-label-full">{selLabel}</span>
+                        <span className="model-label-short" aria-hidden="true">
+                          {getShortPillModelLabel(selLabel)}
+                        </span>
+                      </span>
+                      <ChevronDown size={14} strokeWidth={1.75} className="chevron" />
+                    </button>
+                  );
+                })()}
 
                 {menuOpen && (
                   <div
@@ -270,8 +276,8 @@ export function Composer({
                     aria-label="Available models (manual selection only)"
                     data-testid="model-dropdown"
                   >
-                    <div className="model-dropdown-hint">Manual selection only</div>
-                    {models.map((model) => {
+                    <div className="model-dropdown-hint">Chat models</div>
+                    {chatModels.map((model) => {
                       const isSelected = model.id === selectedModelId;
                       return (
                         <button
@@ -280,6 +286,7 @@ export function Composer({
                           role="option"
                           aria-selected={isSelected}
                           className={`model-option ${isSelected ? "selected" : ""}`}
+                          title={model.label}
                           onClick={() => {
                             onSelectModel(model.id);
                             setMenuOpen(false);
@@ -288,7 +295,6 @@ export function Composer({
                           <span className="model-option-name">{model.label}</span>
                           <span className="model-option-meta">
                             {model.tier === "mock" ? "Mock catalog" : "Free tier"}
-                            {model.supports_live_voice ? " · Live voice" : ""}
                           </span>
                         </button>
                       );

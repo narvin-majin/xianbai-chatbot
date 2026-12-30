@@ -248,7 +248,7 @@ def test_live_relay_stays_active_across_multiple_turn_complete_cycles() -> None:
             websocket=ws,  # type: ignore[arg-type]
             live_session=session,
             conversation_id="conv-multi-turn-voice",
-            model_name="gemini-live-1",
+            model_name="gemini-3.8-live",
             is_mock=False,
         )
 
@@ -282,7 +282,7 @@ def test_live_429_error_offers_fallback_without_switching_model() -> None:
     assert payload["status_code"] == 429
     assert payload["offer_fallback"] is True
     assert "simple voice fallback" in payload["message"].lower()
-    assert get_settings().gemini_live_model == "gemini-live-1"
+    assert get_settings().gemini_live_model == "gemini-4-live"
 
 
 def test_websocket_rejects_foreign_origin_before_upgrade() -> None:
@@ -342,6 +342,41 @@ def test_websocket_rejects_incognito_voice_session() -> None:
 
     assert get_conversation("conv-incog") is None
     assert get_conversation("incognito-abc") is None
+
+
+def test_live_system_instruction_includes_identity_model_owner_and_prior_text_turns() -> None:
+    from app.database.repository import add_message
+    from app.voice.relay import _join_transcript_chunks
+
+    create_app(bootstrap=True)
+    create_conversation(conversation_id="conv-id-voice", title="Identity test")
+    add_message(
+        conversation_id="conv-id-voice",
+        role="user",
+        content="My favorite color is teal.",
+        token_count=6,
+    )
+    add_message(
+        conversation_id="conv-id-voice",
+        role="assistant",
+        content="Got it, I will remember teal.",
+        model="gemini-3.5-flash-lite",
+        token_count=7,
+    )
+
+    instruction = build_live_system_instruction(
+        "conv-id-voice",
+        model_name="gemini-3.8-live",
+        owner_name="Narvin",
+    )
+    assert "chatbot made by Narvin using the Google Gemini API" in instruction
+    assert "gemini-3.8-live" in instruction
+    assert "currently speaking with Narvin" in instruction
+    assert "My favorite color is teal." in instruction
+    assert "Got it, I will remember teal." in instruction
+
+    assert _join_transcript_chunks(["Tell me a joke.", "Wow."]) == "Tell me a joke. Wow."
+    assert _join_transcript_chunks(["Hel", "lo", " world"]) == "Hello world"
 
 
 def test_voice_relay_closes_on_logout_and_expiry() -> None:
@@ -404,7 +439,7 @@ def test_voice_relay_closes_on_logout_and_expiry() -> None:
             websocket=FakeWS(),  # type: ignore[arg-type]
             live_session=live,
             conversation_id="conv-expired-voice",
-            model_name="gemini-live-1",
+            model_name="gemini-3.8-live",
             is_mock=True,
             expires_at=expired_iso,
             check_interval_seconds=0.05,

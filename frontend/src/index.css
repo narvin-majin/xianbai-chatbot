@@ -177,6 +177,11 @@ textarea {
   top: calc(100% + 6px);
   right: 0;
   min-width: 225px;
+  max-height: min(55dvh, 340px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   padding: 6px;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
@@ -1571,6 +1576,9 @@ textarea {
   padding-top: 6px;
   border-top: 1px solid var(--border-subtle);
   font-size: 0.82rem;
+  max-height: 4.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .voice-tx-line {
@@ -2128,6 +2136,11 @@ textarea {
   top: auto;
   bottom: calc(100% + 8px);
   right: 0;
+  max-height: min(55dvh, 340px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
   background: var(--bg-elevated);
 }
 
@@ -2407,4 +2420,167 @@ textarea {
     font-size: 0.78rem;
     gap: 4px;
   }
+}
+
+@media (max-width: 380px) {
+  .model-pill-quota {
+    display: none;
+  }
+}
+
+/* Per-Model Quota Badges & Two-Column Dropdown */
+.model-dropdown.composer-model-dropdown {
+  min-width: 280px;
+  max-width: min(340px, 92vw);
+}
+
+.model-option.model-option-quota-row {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.model-option-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.model-quota-badge,
+.model-pill-quota {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+  background: var(--bg-surface);
+  color: var(--text-muted);
+  border: 1px solid var(--border-subtle);
+}
+
+.model-pill-quota {
+  padding: 1px 6px;
+  font-size: 0.7rem;
+}
+
+.model-quota-badge.warn,
+.model-pill-quota.warn {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.model-quota-badge.exhausted,
+.model-pill-quota.exhausted {
+  background: #fef2f2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+[data-theme="dark"] .model-quota-badge.warn,
+[data-theme="dark"] .model-pill-quota.warn {
+  background: rgba(245, 158, 11, 0.14);
+  color: #fcd34d;
+  border-color: rgba(245, 158, 11, 0.35);
+}
+
+[data-theme="dark"] .model-quota-badge.exhausted,
+[data-theme="dark"] .model-pill-quota.exhausted {
+  background: rgba(239, 68, 68, 0.14);
+  color: #fca5a5;
+  border-color: rgba(239, 68, 68, 0.35);
+}
+
+.live-voice-model-badge {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: var(--text-muted);
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+  background: var(--bg-page);
+}
+
+/* Settings Model Preferences Table */
+.live-model-picker-field select {
+  padding: 7px 10px;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-size: 0.85rem;
+}
+
+[data-theme="dark"] .live-model-picker-field select {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
+}
+
+.model-prefs-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+}
+
+.model-prefs-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+
+.model-prefs-table th,
+.model-prefs-table td {
+  padding: 7px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+  vertical-align: middle;
+}
+
+.model-prefs-table tr:last-child td {
+  border-bottom: none;
+}
+
+.model-prefs-table th {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--bg-surface);
+}
+
+.model-pref-name {
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.model-pref-id {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+.model-pref-input {
+  width: 78px;
+  padding: 4px 6px;
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  background: var(--bg-page);
+  color: var(--text-primary);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+[data-theme="dark"] .model-pref-input {
+  background: var(--bg-surface);
+  border-color: var(--border-subtle);
+  color: var(--text-primary);
 }

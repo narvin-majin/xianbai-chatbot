@@ -1,10 +1,32 @@
-import { EyeOff, PanelLeft } from "lucide-react";
+import { PanelLeft } from "lucide-react";
 
 interface HeaderProps {
   sidebarOpen: boolean;
   onToggleSidebar: () => void;
   incognito: boolean;
   onToggleIncognito: () => void;
+}
+
+function IncognitoIcon() {
+  return (
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M5 11l1.7-5.6A1.5 1.5 0 0 1 8.1 4.4l2.9.8 1 .3 1-.3 2.9-.8a1.5 1.5 0 0 1 1.4 1L19 11" />
+      <line x1="2.5" y1="11.5" x2="21.5" y2="11.5" />
+      <circle cx="8" cy="16.5" r="3" />
+      <circle cx="16" cy="16.5" r="3" />
+      <line x1="11" y1="16.5" x2="13" y2="16.5" />
+    </svg>
+  );
 }
 
 export function Header({
@@ -39,11 +61,11 @@ export function Header({
             data-testid="incognito-toggle"
             title={
               incognito
-                ? "Incognito active: messages are not saved to SQLite history (still counted in API usage)"
+                ? "Incognito active: messages are not saved to SQLite history"
                 : "Switch to Incognito chat (no history saved)"
             }
           >
-            <EyeOff size={15} strokeWidth={1.8} />
+            <IncognitoIcon />
             <span>Incognito</span>
           </button>
         </div>

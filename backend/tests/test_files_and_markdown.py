@@ -296,7 +296,7 @@ async def test_gemini_multimodal_attachments_and_write_markdown_tool(
         e
         async for e in fake_provider.stream_chat(
             messages=[ChatMessageInput(role="user", content="Summarize these files")],
-            model="gemini-2.5-flash",
+            model="gemini-3.8-flash",
             conversation_id="conv-mm",
             attachments=att_refs,
         )
@@ -387,7 +387,7 @@ async def test_gemini_write_markdown_prompt_and_schema_guidance() -> None:
         e
         async for e in provider.stream_chat(
             messages=[ChatMessageInput(role="user", content="create a md file with english quotes")],
-            model="gemini-2.5-flash-lite",
+            model="gemini-3.5-flash-lite",
             conversation_id="conv-quotes",
         )
     ]
@@ -471,7 +471,7 @@ async def test_gemini_hallucinated_file_claim_triggers_forced_retry_and_error_on
                     content="create a md file with japanese quotes",
                 ),
             ],
-            model="gemini-2.5-flash-lite",
+            model="gemini-3.5-flash-lite",
             conversation_id="conv-halluc",
         )
     ]
@@ -518,7 +518,7 @@ async def test_gemini_hallucinated_file_claim_triggers_forced_retry_and_error_on
         e
         async for e in provider_fail.stream_chat(
             messages=[ChatMessageInput(role="user", content="create another md file")],
-            model="gemini-2.5-flash-lite",
+            model="gemini-3.5-flash-lite",
             conversation_id="conv-halluc",
         )
     ]
@@ -576,7 +576,7 @@ async def test_gemini_write_markdown_completes_function_response_roundtrip() -> 
         e
         async for e in provider.stream_chat(
             messages=[ChatMessageInput(role="user", content="create a md file of stoic quotes")],
-            model="gemini-2.5-flash-lite",
+            model="gemini-3.5-flash-lite",
             conversation_id="conv-rt",
         )
     ]
@@ -642,7 +642,7 @@ async def test_gemini_user_intent_forces_write_markdown_even_without_stub_claim(
                     content="create a md file with a single japanese quotes in it",
                 )
             ],
-            model="gemini-2.5-flash-lite",
+            model="gemini-3.5-flash-lite",
             conversation_id="conv-intent",
         )
     ]
@@ -746,7 +746,7 @@ async def test_incognito_blocks_uploads_attachments_and_write_markdown_tools(
         "/api/chat/stream",
         json={
             "conversation_id": "incognito-session",
-            "model": "gemini-2.5-flash-lite",
+            "model": "gemini-3.5-flash-lite",
             "incognito": True,
             "messages": [{"role": "user", "content": "Read attached file"}],
             "attachments": [{"id": "att-1", "filename": "secret.txt", "content_type": "text/plain", "size_bytes": 11}],
@@ -759,7 +759,7 @@ async def test_incognito_blocks_uploads_attachments_and_write_markdown_tools(
         "/api/chat/stream",
         json={
             "conversation_id": "incognito-md-test",
-            "model": "gemini-2.5-flash-lite",
+            "model": "gemini-3.5-flash-lite",
             "incognito": True,
             "messages": [{"role": "user", "content": "Summarise my DBMS notes and create a Markdown file."}],
         },
@@ -789,7 +789,7 @@ async def test_incognito_blocks_uploads_attachments_and_write_markdown_tools(
         e
         async for e in provider.stream_chat(
             messages=[ChatMessageInput(role="user", content="create a md file with english quotes")],
-            model="gemini-2.5-flash-lite",
+            model="gemini-3.5-flash-lite",
             conversation_id="incognito-gemini",
             incognito=True,
         )

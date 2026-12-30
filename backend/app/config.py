@@ -23,8 +23,8 @@ class Settings(BaseSettings):
     # Provider settings (`mock` or `gemini`)
     provider_mode: str = Field(default="mock", alias="PROVIDER_MODE")
     gemini_api_key: str = Field(default="", alias="GEMINI_API_KEY")
-    default_model: str = Field(default="gemini-2.5-flash-lite", alias="DEFAULT_MODEL")
-    gemini_live_model: str = Field(default="gemini-live-1", alias="GEMINI_LIVE_MODEL")
+    default_model: str = Field(default="gemini-3.1-flash-lite", alias="DEFAULT_MODEL")
+    gemini_live_model: str = Field(default="gemini-4-live", alias="GEMINI_LIVE_MODEL")
 
     # Configurable free-tier quota limits
     context_token_limit: int = Field(default=100_000, alias="CONTEXT_TOKEN_LIMIT")

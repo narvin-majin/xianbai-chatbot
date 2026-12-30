@@ -22,6 +22,9 @@ export class UnauthorizedError extends Error {
 
 interface ModelsResponse {
   default_model: string;
+  default_chat_model?: string;
+  selected_live_model?: string;
+  default_voice_model?: string;
   manual_selection_only: boolean;
   provider_mode: string;
   provider_configured?: boolean;
@@ -146,10 +149,15 @@ export async function fetchSettings(): Promise<AppSettings> {
 
 export async function updateSettings(patch: {
   selected_model?: string;
+  default_chat_model?: string;
+  selected_live_model?: string;
+  default_voice_model?: string;
   rpm_limit?: number | null;
   tpm_limit?: number | null;
   daily_request_limit?: number | null;
   context_token_limit?: number | null;
+  model_daily_limits?: Record<string, number | null>;
+  model_daily_used_sync?: Record<string, number>;
 }): Promise<AppSettings> {
   const res = await fetch("/api/settings", {
     method: "PATCH",
@@ -198,6 +206,20 @@ export async function renameConversation(
     body: JSON.stringify({ title }),
   });
   await ensureOk(res, "Failed to rename conversation");
+  return res.json();
+}
+
+export async function updateConversationModel(
+  conversationId: string,
+  model: string
+): Promise<Conversation> {
+  const res = await fetch(`/api/conversations/${encodeURIComponent(conversationId)}`, {
+    method: "PATCH",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ model }),
+  });
+  await ensureOk(res, "Failed to update conversation model");
   return res.json();
 }
 
@@ -342,10 +364,18 @@ export async function streamChatCompletion(
           retryable:
             typeof parsed.retryable === "boolean" ? parsed.retryable : undefined,
           detail: typeof parsed.detail === "string" ? parsed.detail : undefined,
+          model_quota:
+            parsed.model_quota && typeof parsed.model_quota === "object"
+              ? (parsed.model_quota as StreamErrorPayload["model_quota"])
+              : undefined,
         } satisfies StreamErrorPayload);
         break;
       case "done":
-        handlers.onDone?.();
+        handlers.onDone?.(
+          parsed.model_quota && typeof parsed.model_quota === "object"
+            ? { model_quota: parsed.model_quota as StreamErrorPayload["model_quota"] }
+            : undefined
+        );
         break;
       default:
         break;

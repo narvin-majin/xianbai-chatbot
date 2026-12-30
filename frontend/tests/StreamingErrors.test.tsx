@@ -50,11 +50,11 @@ describe("Phase 3 streaming error handling", () => {
       render(<App />);
       const trigger = await screen.findByTestId("model-selector-trigger");
 
-      // Manually switch to Gemini Pro
+      // Manually switch to Gemma 4 31B
       await user.click(trigger);
       const dropdown = screen.getByTestId("model-dropdown");
-      await user.click(within(dropdown).getByRole("option", { name: /Gemini Pro/i }));
-      expect(trigger).toHaveTextContent("Gemini Pro");
+      await user.click(within(dropdown).getByRole("option", { name: /Gemma 4 31B/i }));
+      expect(trigger).toHaveTextContent("Gemma 4 31B");
 
       const composer = screen.getByRole("textbox", { name: "Message input" });
       await user.type(composer, "Explain B+ trees in detail");
@@ -66,8 +66,8 @@ describe("Phase 3 streaming error handling", () => {
 
       // User prompt restored cleanly so it is never lost
       expect(composer).toHaveValue("Explain B+ trees in detail");
-      // Selected model MUST remain Gemini Pro (never auto-switched!)
-      expect(trigger).toHaveTextContent("Gemini Pro");
+      // Selected model MUST remain Gemma 4 31B (never auto-switched!)
+      expect(trigger).toHaveTextContent("Gemma 4 31B");
     } finally {
       globalThis.fetch = originalFetch;
     }

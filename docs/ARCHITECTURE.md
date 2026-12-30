@@ -50,7 +50,7 @@ Desktop browser / iPhone Safari
    - Online backups use `sqlite3.Connection.backup()` with `PRAGMA integrity_check` verification (`backend/app/database/backup.py`).
 4. **Provider Abstraction (`backend/app/providers/`):**
    - `ProviderAdapter` contract implemented by both `GeminiProvider` (`google-genai` SDK) and `MockProvider` (`PROVIDER_MODE=mock|gemini`).
-   - Strict manual model selection (`gemini-2.5-flash-lite`, `gemini-2.5-flash`, `gemini-2.5-pro`) — never auto-switches models on `429` or errors.
+   - Strict manual model selection (Chat: `gemini-3.1-flash-lite`, `gemini-3.5-flash-lite`, `gemma-4-31b-it`, `gemma-4-26b-a4b-it`, `gemini-4-hydrogen`, `gemini-helium`, `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3-flash-preview`; Live Voice: `gemini-4-live`, `gemini-3.8-live`, `gemini-3.8-live-extended-thinking`, `gemini-3.1-flash-live-preview`) — never auto-switches models on `429` or errors.
    - Controlled `write_markdown(content, filename?)` tool with optional auto-generated filename, forced-retry intent guard, and `FunctionResponse` round-trip.
 5. **Quota & Context Budgeting (`backend/app/quota/`, `backend/app/context/`):**
    - Aggregates real SQLite `api_usage` and `messages` totals, rolling 60s RPM/TPM, DST-aware `America/Los_Angeles` midnight RPD reset countdown, live voice duration, and honest `null` (`Unconfigured`) limits.

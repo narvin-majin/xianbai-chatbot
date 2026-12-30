@@ -17,6 +17,7 @@ from app.database.repository import (
 from app.files.storage import safe_delete_stored_file
 from app.providers.base import ProviderAdapter
 from app.providers.registry import get_provider
+from app.quota.model_quotas import get_default_chat_model
 
 router = APIRouter(prefix="/api", tags=["conversations"])
 
@@ -57,7 +58,7 @@ async def create_chat_conversation(
     """Create and persist a new conversation."""
     conversation = create_conversation(
         title=body.title,
-        model=body.model or settings.default_model,
+        model=body.model or get_default_chat_model(settings),
     )
     return conversation
 

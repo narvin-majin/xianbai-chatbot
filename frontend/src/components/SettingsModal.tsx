@@ -1,41 +1,24 @@
-import { type FormEvent, useEffect, useState } from "react";
-import { BarChart3, LogOut, Monitor, Moon, ShieldAlert, SlidersHorizontal, Sun, X } from "lucide-react";
-import type { AppSettings, ModelInfo, UsageSummary } from "../types/chat";
+import { useEffect, useState } from "react";
+import { LogOut, Monitor, Moon, ShieldAlert, SlidersHorizontal, Sun, X } from "lucide-react";
+import type { ModelInfo } from "../types/chat";
 import type { ThemePreference } from "../theme";
-import { UsageDashboardContent } from "./UsageModal";
 
-export type SettingsTab = "general" | "appearance" | "usage";
+export type SettingsTab = "general" | "appearance";
 
 interface SettingsModalProps {
   open: boolean;
   initialTab?: SettingsTab;
   onClose: () => void;
-  selectedModel: ModelInfo | undefined;
+  models?: ModelInfo[];
+  defaultChatModelId?: string;
+  onSelectDefaultChatModel?: (modelId: string) => Promise<void> | void;
+  defaultVoiceModelId?: string;
+  onSelectDefaultVoiceModel?: (modelId: string) => Promise<void> | void;
   providerMode: string;
   ownerUsername: string | null;
-  quotaSettings: AppSettings | null;
-  usage: UsageSummary;
   theme: ThemePreference;
   onChangeTheme: (theme: ThemePreference) => void;
-  onSaveQuotaLimits: (limits: {
-    rpm_limit: number | null;
-    tpm_limit: number | null;
-    daily_request_limit: number | null;
-    context_token_limit: number | null;
-  }) => Promise<void>;
   onLogout: () => void;
-}
-
-function toInputValue(val: number | null | undefined): string {
-  return val !== null && val !== undefined && val > 0 ? String(val) : "";
-}
-
-function parseOptionalLimit(raw: string): number | null {
-  const trimmed = raw.trim();
-  if (!trimmed) return null;
-  const num = Number(trimmed);
-  if (!Number.isFinite(num) || num <= 0) return null;
-  return Math.floor(num);
 }
 
 const THEME_OPTIONS: Array<{ value: ThemePreference; label: string; description: string; icon: typeof Sun }> = [
@@ -48,49 +31,29 @@ export function SettingsModal({
   open,
   initialTab = "general",
   onClose,
-  selectedModel,
+  models = [],
+  defaultChatModelId = "",
+  onSelectDefaultChatModel,
+  defaultVoiceModelId = "gemini-4-live",
+  onSelectDefaultVoiceModel,
   providerMode,
   ownerUsername,
-  quotaSettings,
-  usage,
   theme,
   onChangeTheme,
-  onSaveQuotaLimits,
   onLogout,
 }: SettingsModalProps) {
   const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab);
-  const [rpmInput, setRpmInput] = useState("");
-  const [tpmInput, setTpmInput] = useState("");
-  const [rpdInput, setRpdInput] = useState("");
-  const [contextInput, setContextInput] = useState("");
-  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     if (open) {
       setActiveTab(initialTab);
-      setRpmInput(toInputValue(quotaSettings?.rpm_limit));
-      setTpmInput(toInputValue(quotaSettings?.tpm_limit));
-      setRpdInput(toInputValue(quotaSettings?.daily_request_limit));
-      setContextInput(toInputValue(quotaSettings?.context_token_limit));
     }
-  }, [open, initialTab, quotaSettings]);
+  }, [open, initialTab]);
 
   if (!open) return null;
 
-  const handleSave = async (event: FormEvent) => {
-    event.preventDefault();
-    setSaving(true);
-    try {
-      await onSaveQuotaLimits({
-        rpm_limit: parseOptionalLimit(rpmInput),
-        tpm_limit: parseOptionalLimit(tpmInput),
-        daily_request_limit: parseOptionalLimit(rpdInput),
-        context_token_limit: parseOptionalLimit(contextInput),
-      });
-    } finally {
-      setSaving(false);
-    }
-  };
+  const chatModels = models.filter((m) => m.category !== "live");
+  const liveModels = models.filter((m) => m.category === "live");
 
   return (
     <div
@@ -100,10 +63,7 @@ export function SettingsModal({
       aria-label="Settings"
       onClick={onClose}
     >
-      <div
-        className={`modal-card ${activeTab === "usage" ? "modal-wide" : "modal-settings"}`}
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="modal-card modal-settings" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <h2>Settings</h2>
           <button
@@ -137,16 +97,6 @@ export function SettingsModal({
             <Moon size={15} />
             <span>Appearance</span>
           </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "usage"}
-            className={`settings-tab-btn ${activeTab === "usage" ? "active" : ""}`}
-            onClick={() => setActiveTab("usage")}
-          >
-            <BarChart3 size={15} />
-            <span>API Usage</span>
-          </button>
         </div>
 
         <div className="modal-body settings-body">
@@ -168,69 +118,48 @@ export function SettingsModal({
                       : providerMode}
                 </span>
               </div>
-              <div className="settings-row">
-                <span className="settings-label">Selected model</span>
-                <span className="settings-value">
-                  {selectedModel?.label ?? "Gemini Flash-Lite"} (manual only)
-                </span>
-              </div>
-              <div className="settings-row">
-                <span className="settings-label">Auto model switching</span>
-                <span className="settings-value">Disabled by policy</span>
-              </div>
 
-              <form className="quota-settings-form" onSubmit={handleSave}>
-                <div className="quota-settings-title">
-                  Local quota ceilings (blank or 0 = Unconfigured)
+              {(chatModels.length > 0 || liveModels.length > 0) && (
+                <div className="quota-settings-form model-prefs-section">
+                  <div className="quota-settings-title">Model Preferences</div>
+
+                  {chatModels.length > 0 && onSelectDefaultChatModel && (
+                    <label className="quota-field live-model-picker-field">
+                      <span>Default Chat Model</span>
+                      <select
+                        value={defaultChatModelId}
+                        onChange={(e) => void onSelectDefaultChatModel(e.target.value)}
+                        aria-label="Default Chat Model"
+                        data-testid="default-chat-model-select"
+                      >
+                        {chatModels.map((cm) => (
+                          <option key={cm.id} value={cm.id}>
+                            {cm.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+
+                  {liveModels.length > 0 && onSelectDefaultVoiceModel && (
+                    <label className="quota-field live-model-picker-field">
+                      <span>Default Voice Model</span>
+                      <select
+                        value={defaultVoiceModelId}
+                        onChange={(e) => void onSelectDefaultVoiceModel(e.target.value)}
+                        aria-label="Default Voice Model"
+                        data-testid="live-model-select"
+                      >
+                        {liveModels.map((lm) => (
+                          <option key={lm.id} value={lm.id}>
+                            {lm.label}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
                 </div>
-                <div className="quota-settings-grid">
-                  <label className="quota-field">
-                    <span>RPM limit</span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={rpmInput}
-                      onChange={(e) => setRpmInput(e.target.value)}
-                      placeholder="Unconfigured"
-                    />
-                  </label>
-                  <label className="quota-field">
-                    <span>TPM limit</span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={tpmInput}
-                      onChange={(e) => setTpmInput(e.target.value)}
-                      placeholder="Unconfigured"
-                    />
-                  </label>
-                  <label className="quota-field">
-                    <span>Daily requests (RPD)</span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={rpdInput}
-                      onChange={(e) => setRpdInput(e.target.value)}
-                      placeholder="Unconfigured"
-                    />
-                  </label>
-                  <label className="quota-field">
-                    <span>Context limit</span>
-                    <input
-                      type="number"
-                      min={0}
-                      value={contextInput}
-                      onChange={(e) => setContextInput(e.target.value)}
-                      placeholder="Unconfigured"
-                    />
-                  </label>
-                </div>
-                <div className="quota-save-row">
-                  <button type="submit" className="secondary-btn" disabled={saving}>
-                    {saving ? "Saving..." : "Save limits"}
-                  </button>
-                </div>
-              </form>
+              )}
 
               <div className="privacy-notice">
                 <ShieldAlert size={17} />
@@ -283,8 +212,6 @@ export function SettingsModal({
               </div>
             </div>
           )}
-
-          {activeTab === "usage" && <UsageDashboardContent usage={usage} />}
         </div>
       </div>
     </div>

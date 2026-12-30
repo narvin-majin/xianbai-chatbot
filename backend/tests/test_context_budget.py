@@ -59,7 +59,7 @@ async def test_budget_includes_all_components_and_70_percent_warning(
     budget = calculate_context_budget(
         messages=msgs,
         attachments=[AttachmentRef(id=att["id"], filename="notes.txt", content_type="text/plain", size_bytes=400)],
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.5-flash-lite",
         provider=provider,
         summary_text="Prior summary text",
         context_limit=1000,
@@ -87,7 +87,7 @@ async def test_budget_includes_all_components_and_70_percent_warning(
         conversation_id="conv-70",
         full_messages=msgs,
         attachments=[AttachmentRef(id=att["id"], filename="notes.txt", content_type="text/plain", size_bytes=400)],
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.5-flash-lite",
         provider=provider,
         settings=get_settings(),
     )
@@ -106,7 +106,7 @@ async def test_80_percent_auto_summarises_preserves_sqlite_and_logs_quota(
     monkeypatch.setenv("CONTEXT_RECENT_VERBATIM_MESSAGES", "2")
     get_settings.cache_clear()
 
-    create_conversation(conversation_id="conv-80", title="Long chat", model="gemini-2.5-flash")
+    create_conversation(conversation_id="conv-80", title="Long chat", model="gemini-3.8-flash")
     # Seed 8 verbose turns (~150 tokens each = ~1200 history tokens)
     for i in range(8):
         add_message(
@@ -123,7 +123,7 @@ async def test_80_percent_auto_summarises_preserves_sqlite_and_logs_quota(
         "/api/chat/stream",
         json={
             "conversation_id": "conv-80",
-            "model": "gemini-2.5-flash",
+            "model": "gemini-3.8-flash",
             "messages": [{"role": "user", "content": "What should we review next?"}],
         },
     )
@@ -149,14 +149,14 @@ async def test_80_percent_auto_summarises_preserves_sqlite_and_logs_quota(
         ).fetchone()
     assert msg_count == 10
     assert summary_usage is not None
-    assert summary_usage["model"] == "gemini-2.5-flash"
+    assert summary_usage["model"] == "gemini-3.8-flash"
     assert summary_usage["input_tokens"] > 0
     assert summary_usage["output_tokens"] > 0
 
     # /api/usage reports active summary status
     usage = await auth_client.get(
         "/api/usage",
-        params={"conversation_id": "conv-80", "model": "gemini-2.5-flash"},
+        params={"conversation_id": "conv-80", "model": "gemini-3.8-flash"},
     )
     assert usage.status_code == 200
     assert usage.json()["context_summary_active"] is True
@@ -176,7 +176,7 @@ async def test_90_percent_critical_banner_and_oversized_request_blocked(
     base = calculate_context_budget(
         messages=small_msgs,
         attachments=[],
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.5-flash-lite",
         provider=provider,
         context_limit=10_000,
         settings=get_settings(),
@@ -190,7 +190,7 @@ async def test_90_percent_critical_banner_and_oversized_request_blocked(
         conversation_id="conv-90",
         full_messages=small_msgs,
         attachments=[],
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.5-flash-lite",
         provider=provider,
         settings=get_settings(),
     )
@@ -204,7 +204,7 @@ async def test_90_percent_critical_banner_and_oversized_request_blocked(
         "/api/chat/stream",
         json={
             "conversation_id": "conv-blocked",
-            "model": "gemini-2.5-flash-lite",
+            "model": "gemini-3.5-flash-lite",
             "messages": [{"role": "user", "content": "word " * 100}],
         },
     )
@@ -238,7 +238,7 @@ async def test_summarisation_failure_warns_without_discarding_context(
         conversation_id="conv-sum-fail",
         full_messages=msgs,
         attachments=[],
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.5-flash-lite",
         provider=failing_provider,
         settings=get_settings(),
     )

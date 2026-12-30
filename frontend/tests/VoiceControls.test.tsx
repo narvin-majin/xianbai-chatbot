@@ -3,7 +3,11 @@ import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Composer } from "../src/components/Composer";
 import { LiveVoiceBar } from "../src/components/LiveVoiceBar";
-import { useVoiceController, type VoiceControllerState } from "../src/voice/useVoiceController";
+import {
+  appendTranscriptChunk,
+  useVoiceController,
+  type VoiceControllerState,
+} from "../src/voice/useVoiceController";
 
 function makeVoiceState(overrides: Partial<VoiceControllerState> = {}): VoiceControllerState {
   return {
@@ -301,6 +305,87 @@ describe("Phase 7 LiveVoiceBar controls and fallback detection", () => {
         configurable: true,
         value: origMediaDevices,
       });
+    }
+  });
+
+  it("normalizes transcript spacing and clears Live Voice bar buffers on turn_complete", async () => {
+    expect(appendTranscriptChunk("Tell me a joke.", "Wow.")).toBe("Tell me a joke. Wow.");
+    expect(appendTranscriptChunk("Hel", "lo")).toBe("Hello");
+    expect(appendTranscriptChunk("Hi there", " friend")).toBe("Hi there friend");
+
+    const origAudioCtx = window.AudioContext;
+    const origWebSocket = window.WebSocket;
+    let fakeWsInstance: {
+      readyState: number;
+      send: ReturnType<typeof vi.fn>;
+      close: ReturnType<typeof vi.fn>;
+      onmessage: ((evt: { data: string }) => void) | null;
+    } | null = null;
+
+    class FakeAudioContext {
+      state = "running";
+      destination = {};
+      audioWorklet = { addModule: vi.fn().mockResolvedValue(undefined) };
+      resume = vi.fn().mockResolvedValue(undefined);
+      close = vi.fn().mockResolvedValue(undefined);
+      createMediaStreamSource = vi.fn().mockReturnValue({ connect: vi.fn() });
+    }
+
+    (window as unknown as { AudioContext: typeof FakeAudioContext }).AudioContext = FakeAudioContext;
+    (window as unknown as { WebSocket: unknown }).WebSocket = function FakeWS() {
+      fakeWsInstance = {
+        readyState: 1,
+        send: vi.fn(),
+        close: vi.fn(),
+        onmessage: null,
+      };
+      return fakeWsInstance;
+    };
+
+    try {
+      const { result } = renderHook(() =>
+        useVoiceController({ conversationId: "conv-live-clear" })
+      );
+
+      await act(async () => {
+        await result.current.startLiveSession();
+      });
+
+      act(() => {
+        fakeWsInstance?.onmessage?.({
+          data: JSON.stringify({ type: "input_transcript", text: "Tell me a joke." }),
+        });
+        fakeWsInstance?.onmessage?.({
+          data: JSON.stringify({ type: "output_transcript", text: "Why did the DB break up?" }),
+        });
+      });
+
+      expect(result.current.userTranscript).toBe("Tell me a joke.");
+      expect(result.current.assistantTranscript).toBe("Why did the DB break up?");
+
+      // Next user turn before turn_complete resets previous AI text cleanly
+      act(() => {
+        fakeWsInstance?.onmessage?.({
+          data: JSON.stringify({ type: "input_transcript", text: "Another one." }),
+        });
+      });
+      expect(result.current.userTranscript).toBe("Another one.");
+      expect(result.current.assistantTranscript).toBe("");
+
+      // turn_complete clears both current-turn preview buffers
+      act(() => {
+        fakeWsInstance?.onmessage?.({
+          data: JSON.stringify({ type: "output_transcript", text: "No relation." }),
+        });
+        fakeWsInstance?.onmessage?.({
+          data: JSON.stringify({ type: "turn_complete" }),
+        });
+      });
+      expect(result.current.userTranscript).toBe("");
+      expect(result.current.assistantTranscript).toBe("");
+    } finally {
+      window.AudioContext = origAudioCtx;
+      window.WebSocket = origWebSocket;
     }
   });
 });

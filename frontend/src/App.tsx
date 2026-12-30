@@ -8,10 +8,10 @@ import {
   fetchConversations,
   fetchModels,
   fetchSettings,
-  fetchUsage,
   logoutOwner,
   renameConversation as apiRenameConversation,
   streamChatCompletion,
+  updateConversationModel as apiUpdateConversationModel,
   updateSettings,
   uploadFiles,
 } from "./api/client";
@@ -24,7 +24,6 @@ import { Header } from "./components/Header";
 import { LiveVoiceBar } from "./components/LiveVoiceBar";
 import { SettingsModal, type SettingsTab } from "./components/SettingsModal";
 import { Sidebar } from "./components/Sidebar";
-import { UsageFooter } from "./components/UsageFooter";
 import { applyTheme, getStoredTheme, type ThemePreference } from "./theme";
 import { useVoiceController } from "./voice/useVoiceController";
 import {
@@ -32,17 +31,14 @@ import {
   INITIAL_ATTACHMENTS,
   INITIAL_CONVERSATIONS,
   INITIAL_MODELS,
-  INITIAL_USAGE,
 } from "./data/initialData";
 import type {
-  AppSettings,
   ArtifactItem,
   AttachmentRef,
   AuthStatus,
   ChatMessage as ChatMessageType,
   Conversation,
   ModelInfo,
-  UsageSummary,
 } from "./types/chat";
 
 export function App() {
@@ -53,7 +49,9 @@ export function App() {
 
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [models, setModels] = useState<ModelInfo[]>(INITIAL_MODELS);
+  const [defaultChatModelId, setDefaultChatModelId] = useState<string>(DEFAULT_MODEL_ID);
   const [selectedModelId, setSelectedModelId] = useState<string>(DEFAULT_MODEL_ID);
+  const [defaultVoiceModelId, setDefaultVoiceModelId] = useState<string>("gemini-4-live");
   const [providerMode, setProviderMode] = useState<string>("mock");
 
   const [conversations, setConversations] = useState<Conversation[]>(INITIAL_CONVERSATIONS);
@@ -63,8 +61,6 @@ export function App() {
   const [attachments, setAttachments] = useState<AttachmentRef[]>(INITIAL_ATTACHMENTS);
   const [isStreaming, setIsStreaming] = useState(false);
 
-  const [usage, setUsage] = useState<UsageSummary>(INITIAL_USAGE);
-  const [quotaSettings, setQuotaSettings] = useState<AppSettings | null>(null);
   const [previewArtifact, setPreviewArtifact] = useState<ArtifactItem | null>(null);
   const [previewAttachment, setPreviewAttachment] = useState<AttachmentRef | null>(null);
   const [isUploading, setIsUploading] = useState(false);
@@ -100,20 +96,6 @@ export function App() {
     setSettingsOpen(false);
   }, []);
 
-  const refreshUsage = useCallback(
-    async (convId?: string | null, modelId?: string | null) => {
-      try {
-        const nextUsage = await fetchUsage(convId, modelId);
-        setUsage(nextUsage);
-      } catch (err) {
-        if (err instanceof UnauthorizedError) {
-          handleUnauthorized();
-        }
-      }
-    },
-    [handleUnauthorized]
-  );
-
   const hydrateWorkspace = useCallback(async () => {
     try {
       const [modelsRes, convRes, settingsRes] = await Promise.all([
@@ -131,17 +113,28 @@ export function App() {
           message: modelsRes.provider_error,
         });
       }
-      setQuotaSettings(settingsRes);
-      const effectiveModel = settingsRes.selected_model || modelsRes.default_model;
-      if (effectiveModel) {
-        setSelectedModelId(effectiveModel);
+      const effectiveVoiceModel =
+        settingsRes.default_voice_model ||
+        settingsRes.selected_live_model ||
+        modelsRes.default_voice_model ||
+        modelsRes.selected_live_model;
+      if (effectiveVoiceModel) {
+        setDefaultVoiceModelId(effectiveVoiceModel);
+      }
+      const effectiveChatModel =
+        settingsRes.default_chat_model ||
+        settingsRes.selected_model ||
+        modelsRes.default_chat_model ||
+        modelsRes.default_model;
+      if (effectiveChatModel) {
+        setDefaultChatModelId(effectiveChatModel);
+        setSelectedModelId(effectiveChatModel);
       }
       setConversations(convRes);
       // Always land on a clean blank "New chat" screen after login/load
       setActiveConversationId((current) =>
         current && convRes.some((c) => c.id === current) ? current : ""
       );
-      await refreshUsage(null, effectiveModel || null);
     } catch (err) {
       if (err instanceof UnauthorizedError) {
         handleUnauthorized();
@@ -149,7 +142,7 @@ export function App() {
         showNotice(`Could not load workspace data: ${(err as Error).message}`);
       }
     }
-  }, [handleUnauthorized, refreshUsage, showNotice]);
+  }, [handleUnauthorized, showNotice]);
 
   useEffect(() => {
     let active = true;
@@ -234,16 +227,15 @@ export function App() {
     : null;
   const selectedModel = models.find((m) => m.id === selectedModelId);
 
-  const syncVoiceTranscriptsAndUsage = useCallback((sessionConvId?: string) => {
+  const syncVoiceTranscripts = useCallback((sessionConvId?: string) => {
     const convId = sessionConvId || activeConversation?.id || activeConversationId;
     if (!authenticated) return;
     if (convId) {
       void fetchConversations()
         .then((convRes) => setConversations(convRes))
         .catch(() => {});
-      void refreshUsage(convId, selectedModelId);
     }
-  }, [activeConversation?.id, activeConversationId, authenticated, refreshUsage, selectedModelId]);
+  }, [activeConversation?.id, activeConversationId, authenticated]);
 
   const ensureVoiceConversation = useCallback(async (): Promise<string> => {
     const existing = activeConversation?.id || activeConversationId;
@@ -251,7 +243,7 @@ export function App() {
     try {
       const created = await createConversation({
         title: "Voice chat",
-        model: selectedModelId,
+        model: defaultChatModelId,
       });
       setConversations((prev) => [created, ...prev]);
       setActiveConversationId(created.id);
@@ -265,48 +257,64 @@ export function App() {
         id: `voice-${Date.now()}`,
         title: "Voice chat",
         group: "Today",
-        model: selectedModelId,
+        model: defaultChatModelId,
         messages: [],
       };
       setConversations((prev) => [localConv, ...prev]);
       setActiveConversationId(localConv.id);
       return localConv.id;
     }
-  }, [activeConversation?.id, activeConversationId, handleUnauthorized, selectedModelId]);
+  }, [activeConversation?.id, activeConversationId, defaultChatModelId, handleUnauthorized]);
 
   const voice = useVoiceController({
     conversationId: activeConversation?.id || activeConversationId || "voice-session",
     incognito,
-    onTurnTranscriptCommitted: syncVoiceTranscriptsAndUsage,
+    onTurnTranscriptCommitted: syncVoiceTranscripts,
     onDictationText: (text) => {
       setComposerText((prev) => (prev ? `${prev} ${text}` : text));
     },
     onNotice: showNotice,
   });
 
-  // Refresh usage cleanly whenever user switches chats or models while authenticated
-  useEffect(() => {
-    if (!authLoading && authenticated && activeConversationId) {
-      void refreshUsage(activeConversationId, selectedModelId);
+  const handleSelectDefaultChatModel = async (modelId: string) => {
+    setDefaultChatModelId(modelId);
+    if (!activeConversationId) {
+      setSelectedModelId(modelId);
     }
-  }, [authLoading, authenticated, activeConversationId, selectedModelId, refreshUsage]);
-
-  const handleSaveQuotaLimits = async (limits: {
-    rpm_limit: number | null;
-    tpm_limit: number | null;
-    daily_request_limit: number | null;
-    context_token_limit: number | null;
-  }) => {
     try {
-      const updated = await updateSettings(limits);
-      setQuotaSettings(updated);
-      await refreshUsage(activeConversationId || null, selectedModelId);
-      showNotice("Local quota ceilings saved");
+      await updateSettings({
+        default_chat_model: modelId,
+        selected_model: modelId,
+      });
+      const chosen = models.find((m) => m.id === modelId);
+      if (chosen) {
+        showNotice(`Default Chat Model set to ${chosen.label}`);
+      }
     } catch (err) {
       if (err instanceof UnauthorizedError) {
         handleUnauthorized();
       } else {
-        showNotice(`Could not save limits: ${(err as Error).message}`);
+        showNotice(`Could not save Default Chat Model: ${(err as Error).message}`);
+      }
+    }
+  };
+
+  const handleSelectDefaultVoiceModel = async (liveModelId: string) => {
+    setDefaultVoiceModelId(liveModelId);
+    try {
+      await updateSettings({
+        default_voice_model: liveModelId,
+        selected_live_model: liveModelId,
+      });
+      const chosen = models.find((m) => m.id === liveModelId);
+      if (chosen) {
+        showNotice(`Default Voice Model set to ${chosen.label}`);
+      }
+    } catch (err) {
+      if (err instanceof UnauthorizedError) {
+        handleUnauthorized();
+      } else {
+        showNotice(`Could not save Default Voice Model: ${(err as Error).message}`);
       }
     }
   };
@@ -317,15 +325,18 @@ export function App() {
     if (chosen) {
       showNotice(`Model switched manually to ${chosen.label}`);
     }
-    void updateSettings({ selected_model: modelId })
-      .then((updated) => {
-        setQuotaSettings(updated);
-      })
-      .catch((err) => {
+    if (activeConversationId && !incognito) {
+      setConversations((prev) =>
+        prev.map((conv) =>
+          conv.id === activeConversationId ? { ...conv, model: modelId } : conv
+        )
+      );
+      void apiUpdateConversationModel(activeConversationId, modelId).catch((err) => {
         if (err instanceof UnauthorizedError) {
           handleUnauthorized();
         }
       });
+    }
   };
 
   const handleNewChat = async () => {
@@ -333,6 +344,8 @@ export function App() {
       abortControllerRef.current?.abort();
       setIsStreaming(false);
     }
+
+    setSelectedModelId(defaultChatModelId);
 
     if (incognito) {
       setIncognitoMessages([]);
@@ -347,7 +360,7 @@ export function App() {
       id: createdId,
       title: "New chat",
       group: "Today",
-      model: selectedModelId,
+      model: defaultChatModelId,
       messages: [],
     };
     setActiveConversationId("");
@@ -358,7 +371,7 @@ export function App() {
     try {
       const created = await createConversation({
         title: "New chat",
-        model: selectedModelId,
+        model: defaultChatModelId,
       });
       setConversations((prev) => [created, ...prev]);
       setActiveConversationId(created.id);
@@ -537,17 +550,6 @@ export function App() {
               isIncognitoTurn
             );
           },
-          onUsage: (u) => {
-            setUsage((prev) => ({
-              ...prev,
-              context_used: u.context_used,
-              context_limit: u.context_limit,
-              input_tokens: prev.input_tokens + u.input_tokens,
-              output_tokens: prev.output_tokens + u.output_tokens,
-              daily_requests: prev.daily_requests + 1,
-              estimated: u.estimated,
-            }));
-          },
           onError: (errPayload) => {
             setErrorBanner({
               code: errPayload.code,
@@ -664,8 +666,6 @@ export function App() {
     } finally {
       setIsStreaming(false);
       abortControllerRef.current = null;
-      // Sync real SQLite usage totals after stream finishes or is stopped
-      void refreshUsage(isIncognitoTurn ? null : conversationId, selectedModelId);
     }
   };
 
@@ -846,7 +846,7 @@ export function App() {
             setContextBanner(null);
             showNotice(
               next
-                ? "Incognito on — chats are not saved (API usage still counted)"
+                ? "Incognito on — chats are not saved"
                 : "Incognito off"
             );
             return next;
@@ -868,6 +868,12 @@ export function App() {
             setIncognito(false);
             setIncognitoMessages([]);
             setActiveConversationId(id);
+            const target = conversations.find((c) => c.id === id);
+            if (target?.model) {
+              setSelectedModelId(target.model);
+            } else {
+              setSelectedModelId(defaultChatModelId);
+            }
             setContextBanner(null);
           }}
           onNewChat={() => void handleNewChat()}
@@ -941,8 +947,7 @@ export function App() {
                   <p>
                     {incognito ? (
                       <>
-                        Messages won&apos;t be saved to history, though tokens still count
-                        toward <strong>API usage</strong>.
+                        Messages won&apos;t be saved to conversation history.
                       </>
                     ) : providerMode === "gemini" ? (
                       <>
@@ -985,7 +990,15 @@ export function App() {
             </div>
           </div>
 
-          <LiveVoiceBar voice={voice} />
+          {(() => {
+            const activeLive = models.find((m) => m.id === defaultVoiceModelId);
+            return (
+              <LiveVoiceBar
+                voice={voice}
+                liveModelLabel={activeLive?.label ?? defaultVoiceModelId}
+              />
+            );
+          })()}
 
           <Composer
             value={composerText}
@@ -1042,11 +1055,6 @@ export function App() {
         </main>
       </div>
 
-      <UsageFooter
-        usage={usage}
-        onOpenUsageDetails={() => openSettingsModal("usage")}
-      />
-
       <ArtifactPreviewModal
         artifact={previewArtifact}
         onClose={() => setPreviewArtifact(null)}
@@ -1059,14 +1067,15 @@ export function App() {
         open={settingsOpen}
         initialTab={settingsTab}
         onClose={() => setSettingsOpen(false)}
-        selectedModel={selectedModel}
+        models={models}
+        defaultChatModelId={defaultChatModelId}
+        onSelectDefaultChatModel={handleSelectDefaultChatModel}
+        defaultVoiceModelId={defaultVoiceModelId}
+        onSelectDefaultVoiceModel={handleSelectDefaultVoiceModel}
         providerMode={providerMode}
         ownerUsername={ownerUsername}
-        quotaSettings={quotaSettings}
-        usage={usage}
         theme={theme}
         onChangeTheme={setTheme}
-        onSaveQuotaLimits={handleSaveQuotaLimits}
         onLogout={() => void handleLogout()}
       />
     </div>

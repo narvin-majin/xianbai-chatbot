@@ -85,7 +85,7 @@ async def test_missing_api_key_fails_gracefully_without_crashing(
             "/api/chat/stream",
             json={
                 "conversation_id": "conv-missing-key",
-                "model": "gemini-2.5-flash-lite",
+                "model": "gemini-3.5-flash-lite",
                 "messages": [{"role": "user", "content": "Hello Gemini"}],
             },
         )
@@ -118,7 +118,7 @@ async def test_gemini_streaming_measured_usage_and_manual_model_enforcement(
     fake_models = _FakeAsyncModels(chunks=chunks)
     fake_provider = GeminiProvider(
         api_key="test-fake-key",
-        default_model="gemini-2.5-flash-lite",
+        default_model="gemini-3.5-flash-lite",
         client=_FakeGenAIClient(fake_models),
     )
 
@@ -129,7 +129,7 @@ async def test_gemini_streaming_measured_usage_and_manual_model_enforcement(
             "/api/chat/stream",
             json={
                 "conversation_id": "conv-gemini-ok",
-                "model": "gemini-2.5-flash",
+                "model": "gemini-3.8-flash",
                 "messages": [{"role": "user", "content": "Say hello"}],
             },
         )
@@ -138,7 +138,7 @@ async def test_gemini_streaming_measured_usage_and_manual_model_enforcement(
 
     assert resp.status_code == 200
     assert len(fake_models.calls) == 1
-    assert fake_models.calls[0]["model"] == "gemini-2.5-flash"
+    assert fake_models.calls[0]["model"] == "gemini-3.8-flash"
 
     events = _parse_sse(resp.text)
     names = [name for name, _ in events]
@@ -149,7 +149,7 @@ async def test_gemini_streaming_measured_usage_and_manual_model_enforcement(
     assert usage["input_tokens"] == 14
     assert usage["output_tokens"] == 6
     assert usage["total_tokens"] == 20
-    assert usage["provider_model"] == "gemini-2.5-flash"
+    assert usage["provider_model"] == "gemini-3.8-flash"
 
     # Assistant message & exact api_usage row persisted in SQLite
     with get_connection() as conn:
@@ -162,9 +162,9 @@ async def test_gemini_streaming_measured_usage_and_manual_model_enforcement(
             ("conv-gemini-ok",),
         ).fetchone()
     assert msg["content"] == "Hello from Gemini!"
-    assert msg["model"] == "gemini-2.5-flash"
+    assert msg["model"] == "gemini-3.8-flash"
     assert msg["token_count"] == 6
-    assert usage_row["model"] == "gemini-2.5-flash"
+    assert usage_row["model"] == "gemini-3.8-flash"
     assert usage_row["input_tokens"] == 14
     assert usage_row["output_tokens"] == 6
     assert usage_row["request_type"] == "chat"
@@ -176,12 +176,12 @@ async def test_gemini_429_rate_limit_does_not_auto_switch_models(
 ) -> None:
     err_429 = genai_errors.ClientError(
         429,
-        {"error": {"message": "RESOURCE_EXHAUSTED: Quota exceeded for gemini-2.5-pro"}},
+        {"error": {"message": "RESOURCE_EXHAUSTED: Quota exceeded for gemini-4-hydrogen"}},
     )
     fake_models = _FakeAsyncModels(exc=err_429)
     fake_provider = GeminiProvider(
         api_key="test-fake-key",
-        default_model="gemini-2.5-flash-lite",
+        default_model="gemini-3.5-flash-lite",
         client=_FakeGenAIClient(fake_models),
     )
 
@@ -192,7 +192,7 @@ async def test_gemini_429_rate_limit_does_not_auto_switch_models(
             "/api/chat/stream",
             json={
                 "conversation_id": "conv-429",
-                "model": "gemini-2.5-pro",
+                "model": "gemini-4-hydrogen",
                 "messages": [{"role": "user", "content": "Deep analysis please"}],
             },
         )
@@ -201,7 +201,7 @@ async def test_gemini_429_rate_limit_does_not_auto_switch_models(
 
     # Must attempt ONLY the requested model once — NEVER auto-switch!
     assert len(fake_models.calls) == 1
-    assert fake_models.calls[0]["model"] == "gemini-2.5-pro"
+    assert fake_models.calls[0]["model"] == "gemini-4-hydrogen"
 
     events = _parse_sse(resp.text)
     err_event = next(data for name, data in events if name == "error")
@@ -230,7 +230,7 @@ async def test_gemini_invalid_key_redacts_secret_and_network_error() -> None:
         e
         async for e in provider.stream_chat(
             messages=[ChatMessageInput(role="user", content="Hi")],
-            model="gemini-2.5-flash-lite",
+            model="gemini-3.5-flash-lite",
             conversation_id="conv-key",
         )
     ]
@@ -246,7 +246,7 @@ async def test_gemini_invalid_key_redacts_secret_and_network_error() -> None:
         e
         async for e in net_provider.stream_chat(
             messages=[ChatMessageInput(role="user", content="Hi")],
-            model="gemini-2.5-flash-lite",
+            model="gemini-3.5-flash-lite",
             conversation_id="conv-net",
         )
     ]
@@ -288,7 +288,7 @@ async def test_stop_cancellation_persists_partial_response(
             "/api/chat/stream",
             json={
                 "conversation_id": "conv-partial",
-                "model": "gemini-2.5-flash-lite",
+                "model": "gemini-3.5-flash-lite",
                 "messages": [{"role": "user", "content": "Write a long essay"}],
             },
         )
@@ -324,7 +324,7 @@ async def test_stream_chat_loads_full_sqlite_history_for_summarise_chat(
 ) -> None:
     from app.database.repository import add_message, create_conversation
 
-    create_conversation(conversation_id="conv-mem", title="Memory chat", model="gemini-2.5-flash-lite")
+    create_conversation(conversation_id="conv-mem", title="Memory chat", model="gemini-3.5-flash-lite")
     add_message(
         conversation_id="conv-mem",
         role="user",
@@ -335,7 +335,7 @@ async def test_stream_chat_loads_full_sqlite_history_for_summarise_chat(
         conversation_id="conv-mem",
         role="assistant",
         content="ACID stands for Atomicity, Consistency, Isolation, Durability.",
-        model="gemini-2.5-flash-lite",
+        model="gemini-3.5-flash-lite",
         timestamp="2026-12-25T10:00:05+00:00",
     )
 
@@ -355,7 +355,7 @@ async def test_stream_chat_loads_full_sqlite_history_for_summarise_chat(
             "/api/chat/stream",
             json={
                 "conversation_id": "conv-mem",
-                "model": "gemini-2.5-flash-lite",
+                "model": "gemini-3.5-flash-lite",
                 "messages": [{"role": "user", "content": "summarise this chat"}],
             },
         )
@@ -373,3 +373,44 @@ async def test_stream_chat_loads_full_sqlite_history_for_summarise_chat(
     sys_instruction = str(fake_models.calls[0]["config"].system_instruction)
     assert "full conversation history" in sys_instruction
     assert "summarize 'this chat'" in sys_instruction
+
+
+async def test_gemini_dynamic_identity_and_incognito_omits_owner_name(
+    auth_client: AsyncClient,
+) -> None:
+    fake_models = _FakeAsyncModels(
+        chunks=[SimpleNamespace(text="I am a chatbot made by Narvin.", usage_metadata=None)]
+    )
+    fake_provider = GeminiProvider(
+        api_key="test-fake-key",
+        client=_FakeGenAIClient(fake_models),
+    )
+
+    # Personal non-incognito call with gemini-3.8-flash includes dynamic model + owner name
+    _ = [
+        e
+        async for e in fake_provider.stream_chat(
+            messages=[ChatMessageInput(role="user", content="Who made you?")],
+            model="gemini-3.8-flash",
+            conversation_id="conv-id-text",
+            incognito=False,
+        )
+    ]
+    personal_sys = str(fake_models.calls[-1]["config"].system_instruction)
+    assert "chatbot made by Narvin using the Google Gemini API" in personal_sys
+    assert "gemini-3.8-flash" in personal_sys
+    assert "currently speaking with narvin" in personal_sys
+
+    # Incognito call with gemini-4-hydrogen updates model name and omits personal owner name
+    _ = [
+        e
+        async for e in fake_provider.stream_chat(
+            messages=[ChatMessageInput(role="user", content="Who made you?")],
+            model="gemini-4-hydrogen",
+            conversation_id="conv-id-incog",
+            incognito=True,
+        )
+    ]
+    incog_sys = str(fake_models.calls[-1]["config"].system_instruction)
+    assert "gemini-4-hydrogen" in incog_sys
+    assert "currently speaking with" not in incog_sys

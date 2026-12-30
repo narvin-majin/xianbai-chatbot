@@ -56,6 +56,26 @@ function buildWebSocketUrl(conversationId: string): string {
   return `${proto}//${window.location.host}/ws/voice?conversation_id=${encodeURIComponent(conversationId)}`;
 }
 
+/**
+ * Append a streaming transcription chunk with clean spacing around sentence
+ * boundaries (prevents smashing chunks together like "joke.Wow.") without
+ * breaking mid-word subword deltas.
+ */
+export function appendTranscriptChunk(prev: string, chunk: string): string {
+  const incoming = chunk;
+  if (!incoming) return prev;
+  if (!prev) return incoming.trimStart();
+
+  const needsSpace =
+    !/\s$/.test(prev) &&
+    !/^\s/.test(incoming) &&
+    /[.!?]$/.test(prev) &&
+    /^[A-Za-z0-9"']/.test(incoming);
+
+  const combined = needsSpace ? `${prev} ${incoming}` : `${prev}${incoming}`;
+  return combined.replace(/[ \t]{2,}/g, " ");
+}
+
 export function useVoiceController({
   conversationId,
   incognito = false,
@@ -89,6 +109,7 @@ export function useVoiceController({
   const pttPressedRef = useRef(false);
   const activeConvIdRef = useRef(conversationId);
   const startIdRef = useRef(0);
+  const hasAssistantInTurnRef = useRef(false);
 
   useEffect(() => {
     activeConvIdRef.current = conversationId;
@@ -182,6 +203,7 @@ export function useVoiceController({
     setGoAwayMessage(null);
     setUserTranscript("");
     setAssistantTranscript("");
+    hasAssistantInTurnRef.current = false;
     setStatus("connecting");
 
     // Initialize and resume AudioContext strictly inside the user gesture handler (iPhone Safari)
@@ -253,13 +275,26 @@ export function useVoiceController({
       if (type === "ready") {
         setStatus("listening");
       } else if (type === "input_transcript" && typeof payload.text === "string") {
-        setUserTranscript((prev) => prev + payload.text);
+        const chunk = payload.text;
+        // If user starts speaking a new turn while previous AI text is still visible, reset live preview
+        if (hasAssistantInTurnRef.current) {
+          hasAssistantInTurnRef.current = false;
+          setAssistantTranscript("");
+          setUserTranscript(chunk.trimStart());
+        } else {
+          setUserTranscript((prev) => appendTranscriptChunk(prev, chunk));
+        }
       } else if (type === "output_transcript" && typeof payload.text === "string") {
-        setAssistantTranscript((prev) => prev + payload.text);
+        hasAssistantInTurnRef.current = true;
+        setAssistantTranscript((prev) => appendTranscriptChunk(prev, payload.text as string));
       } else if (type === "interrupted") {
         playbackRef.current?.flush();
         setStatus("listening");
       } else if (type === "turn_complete") {
+        // Clear current-turn preview buffers since finished turns render in chat history above
+        hasAssistantInTurnRef.current = false;
+        setUserTranscript("");
+        setAssistantTranscript("");
         setStatus("listening");
         onTurnTranscriptCommitted?.(activeConvIdRef.current);
       } else if (type === "go_away") {
@@ -360,6 +395,9 @@ export function useVoiceController({
 
   const endLiveSession = useCallback(() => {
     cleanupAudioAndSocket();
+    hasAssistantInTurnRef.current = false;
+    setUserTranscript("");
+    setAssistantTranscript("");
     setGoAwayMessage(null);
     setStatus("idle");
     onTurnTranscriptCommitted?.();
